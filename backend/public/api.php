@@ -7,6 +7,19 @@ $path = parse_url(
 );
 $method = $_SERVER['REQUEST_METHOD'];
 
+header('Cache-Control: no-store');
+
+function reportPeriodUtc(string $from, string $to): array {
+    $local = new DateTimeZone('America/Sao_Paulo');
+    $utc = new DateTimeZone('UTC');
+    $start = new DateTimeImmutable($from . ' 00:00:00', $local);
+    $end = (new DateTimeImmutable($to . ' 00:00:00', $local))->modify('+1 day');
+    return [
+        $start->setTimezone($utc)->format('Y-m-d H:i:s'),
+        $end->setTimezone($utc)->format('Y-m-d H:i:s')
+    ];
+}
+
 try {
     if ($path === '/api/session' && $method === 'GET') {
         $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
@@ -678,8 +691,8 @@ if ($path === '/api/orders' && $method === 'POST') {
     if ($path === '/api/admin/reports' && $method === 'GET') {
         requireAdmin();
 
-        $from = $_GET['from'] ?? date('Y-m-01');
-        $to = $_GET['to'] ?? date('Y-m-d');
+        $from = $_GET['from'] ?? (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-01');
+        $to = $_GET['to'] ?? (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
 
         if (
             !is_string($from) ||
@@ -704,11 +717,11 @@ if ($path === '/api/orders' && $method === 'POST') {
                 COALESCE(AVG(total_cents), 0) AS average_cents
              FROM orders
              WHERE created_at >= ?
-               AND created_at < DATE_ADD(?, INTERVAL 1 DAY)
+               AND created_at < ?
                AND status = 'completed'"
         );
 
-        $q->execute([$from, $to]);
+        $q->execute(reportPeriodUtc($from, $to));
         $summary = $q->fetch();
 
         // agrupa os pedidos por status
@@ -716,11 +729,11 @@ if ($path === '/api/orders' && $method === 'POST') {
             'SELECT status, COUNT(*) AS total
              FROM orders
              WHERE created_at >= ?
-               AND created_at < DATE_ADD(?, INTERVAL 1 DAY)
+               AND created_at < ?
              GROUP BY status'
         );
 
-        $q->execute([$from, $to]);
+        $q->execute(reportPeriodUtc($from, $to));
         $byStatus = $q->fetchAll();
 
         // consulta os produtos mais vendidos
@@ -732,14 +745,14 @@ if ($path === '/api/orders' && $method === 'POST') {
              FROM order_items oi
              JOIN orders o ON o.id = oi.order_id
              WHERE o.created_at >= ?
-               AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+               AND o.created_at < ?
                AND o.status = 'completed'
              GROUP BY oi.product_name
              ORDER BY quantity DESC
              LIMIT 10"
         );
 
-        $q->execute([$from, $to]);
+        $q->execute(reportPeriodUtc($from, $to));
         $topProducts = $q->fetchAll();
 
         send([
@@ -753,8 +766,8 @@ if ($path === '/api/orders' && $method === 'POST') {
     if ($path === '/api/admin/orders/search' && $method === 'GET') {
         requireAdmin();
 
-        $from = $_GET['from'] ?? date('Y-m-01');
-        $to = $_GET['to'] ?? date('Y-m-d');
+        $from = $_GET['from'] ?? (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-01');
+        $to = $_GET['to'] ?? (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
 
         if (
             !is_string($from) ||
@@ -788,8 +801,8 @@ if ($path === '/api/orders' && $method === 'POST') {
             send(['error' => 'Filtro inválido'], 422);
         }
 
-        $where = 'o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)';
-        $args = [$from, $to];
+        $where = 'o.created_at >= ? AND o.created_at < ?';
+        $args = reportPeriodUtc($from, $to);
 
         if ($fulfillment !== '') {
             $where .= ' AND o.fulfillment=?';
@@ -855,8 +868,8 @@ if ($path === '/api/orders' && $method === 'POST') {
     if ($path === '/api/admin/reports/export' && $method === 'GET') {
         requireAdmin();
 
-        $from = $_GET['from'] ?? date('Y-m-01');
-        $to = $_GET['to'] ?? date('Y-m-d');
+        $from = $_GET['from'] ?? (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-01');
+        $to = $_GET['to'] ?? (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
 
         if (
             !is_string($from) ||
@@ -910,13 +923,16 @@ if ($path === '/api/orders' && $method === 'POST') {
                 total_cents
              FROM orders
              WHERE created_at >= ?
-               AND created_at < DATE_ADD(?, INTERVAL 1 DAY)
+               AND created_at < ?
              ORDER BY id'
         );
 
-        $q->execute([$from, $to]);
+        $q->execute(reportPeriodUtc($from, $to));
 
         while ($r = $q->fetch()) {
+            $r['created_at'] = (new DateTimeImmutable($r['created_at'], new DateTimeZone('UTC')))
+                ->setTimezone(new DateTimeZone('America/Sao_Paulo'))
+                ->format('Y-m-d H:i:s');
             // evita interpretação de nomes como fórmulas
             foreach (['customer_name'] as $key) {
                 $r[$key] = preg_replace(
@@ -1147,14 +1163,15 @@ if ($path === '/api/orders' && $method === 'POST') {
             "UPDATE orders
              SET payment_status='confirmed'
              WHERE id=?
-               AND payment_status='pending'"
+               AND payment_status='pending'
+               AND status <> 'cancelled'"
         );
 
         $s->execute([(int)$m[1]]);
 
         if (!$s->rowCount()) {
             send([
-                'error' => 'Pedido inexistente ou já pago'
+                'error' => 'Pedido inexistente, cancelado ou já pago'
             ], 404);
         }
 
