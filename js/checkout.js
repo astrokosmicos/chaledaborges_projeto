@@ -1,10 +1,46 @@
 import { PAYMENT_METHODS } from "./config.js";
-import { getState, getSavedBairro, saveBairro, syncProducts, syncBusiness, syncAreas} from "./storage.js";
-import { getCartRows, cartSubtotal, clearCart, closeCart, renderCart } from "./cart.js";
-import { findBairro, bairroOptionsHTML } from "./delivery.js";
+
+import {
+  getState,
+  getSavedBairro,
+  saveBairro,
+  syncProducts,
+  syncBusiness,
+  syncAreas
+} from "./storage.js";
+
+import {
+  getCartRows,
+  cartSubtotal,
+  clearCart,
+  closeCart,
+  renderCart
+} from "./cart.js";
+
+import {
+  findBairro,
+  bairroOptionsHTML
+} from "./delivery.js";
+
 import { currentUser, createOrder } from "./auth.js";
-import { isOpenNow, nextOpeningText } from "./business.js";
-import { $, money, escapeHTML, digits, maskPhone, bindPhoneMask, toast } from "./utils.js";
+
+import {
+  isOpenNow,
+  nextOpeningText
+} from "./business.js";
+
+import {
+  $,
+  money,
+  escapeHTML,
+  digits,
+  maskPhone,
+  bindPhoneMask,
+  toast
+} from "./utils.js";
+
+let displayedRows = "";
+let displayedFee = null;
 
 function showError(message) {
   const el = $("checkoutError");
@@ -12,64 +48,151 @@ function showError(message) {
   el.hidden = !message;
 }
 
+function isPickup() {
+  return $("checkoutFulfillment").value === "pickup";
+}
+
+function cartSnapshot() {
+  return JSON.stringify(
+    getCartRows().map(item => ({
+      id: item.id,
+      price: item.price,
+      qty: item.qty
+    }))
+  );
+}
+
 function updateTotals() {
   const subtotal = cartSubtotal();
-  const bairro = findBairro($("checkoutBairro").value);
-  const fee = bairro ? bairro.fee : null;
+  const pickup = isPickup();
+
+  const bairro = pickup
+    ? null
+    : findBairro($("checkoutBairro").value);
+
+  const fee = pickup ? 0 : bairro?.fee ?? null;
+
   $("checkoutSubtotal").textContent = money(subtotal);
-  $("checkoutFee").textContent = bairro ? (fee === 0 ? "Grátis" : money(fee)) : "Escolha o bairro";
-  $("checkoutEta").textContent = bairro ? `(${bairro.min}–${bairro.max} min)` : "";
-  $("checkoutTotal").textContent = money(subtotal + (fee || 0));
+
+  $("checkoutFeeLabel").textContent =
+    pickup ? "Retirada" : "Entrega";
+
+  $("checkoutFee").textContent =
+    fee === null
+      ? "Escolha o bairro"
+      : fee === 0
+        ? "Grátis"
+        : money(fee);
+
+  $("checkoutEta").textContent = bairro
+    ? `(${bairro.min}–${bairro.max} min)`
+    : "";
+
+  $("checkoutTotal").textContent =
+    money(subtotal + (fee || 0));
+
+  displayedFee = fee;
+}
+
+function updateFulfillment() {
+  const pickup = isPickup();
+
+  $("bairroWrap").hidden = pickup;
+  $("streetWrap").hidden = pickup;
+  $("complementWrap").hidden = pickup;
+
+  $("bairroWrap").style.display = pickup ? "none" : "";
+  $("streetWrap").style.display = pickup ? "none" : "";
+  $("complementWrap").style.display = pickup ? "none" : "";
+
+  $("checkoutBairro").required = !pickup;
+  $("checkoutStreet").required = !pickup;
+
+  $("checkoutBairro").disabled = pickup;
+  $("checkoutStreet").disabled = pickup;
+  $("checkoutComplement").disabled = pickup;
+
+  $("pickupNotice").hidden = !pickup;
+
+  showError("");
+  updateTotals();
 }
 
 async function openCheckout() {
   try {
-  await Promise.all([
-    syncProducts(),
-    syncBusiness(),
-    syncAreas()
-  ]);
+    await Promise.all([
+      syncProducts(),
+      syncBusiness(),
+      syncAreas()
+    ]);
 
-  renderCart();
+    renderCart();
 
-} catch (error) {
-  console.error(error);
+    const rows = getCartRows();
 
-  return toast(
-    "Não foi possível atualizar as informações do pedido."
-  );
-}
+    if (!rows.length) {
+      return toast("Seu carrinho está vazio.");
+    }
 
-  const rows = getCartRows();
-  if (!rows.length) return toast("Seu carrinho está vazio.");
+    $("checkoutSummary").innerHTML = rows.map(r => `
+      <div class="summary-line">
+        <span>${r.qty}× ${escapeHTML(r.name)}</span>
+        <b>${money(r.price * r.qty)}</b>
+      </div>
+    `).join("");
 
-  $("checkoutSummary").innerHTML = rows
-    .map((r) => `<div class="summary-line"><span>${r.qty}× ${escapeHTML(r.name)}</span><b>${money(r.price * r.qty)}</b></div>`)
-    .join("");
-  const user = await currentUser();
-  if (user) {
-    if (!$("checkoutName").value) $("checkoutName").value = user.name;
-    if (!$("checkoutPhone").value) $("checkoutPhone").value = maskPhone(user.phone);
+    displayedRows = cartSnapshot();
+
+    const user = await currentUser();
+
+    if (user) {
+      if (!$("checkoutName").value) {
+        $("checkoutName").value = user.name;
+      }
+
+      if (!$("checkoutPhone").value) {
+        $("checkoutPhone").value = maskPhone(user.phone || "");
+      }
+    }
+
+    const savedBairro = getSavedBairro();
+
+    $("checkoutBairro").innerHTML = bairroOptionsHTML(
+      findBairro(savedBairro) ? savedBairro : ""
+    );
+
+    $("checkoutFulfillment").value = "delivery";
+
+    $("paymentMethod").innerHTML = PAYMENT_METHODS
+      .map(m => `<option>${escapeHTML(m)}</option>`)
+      .join("");
+
+    $("changeWrap").hidden =
+      $("paymentMethod").value !== "Dinheiro";
+
+    const notice = $("closedNotice");
+
+    notice.hidden = isOpenNow();
+
+    if (!notice.hidden) {
+      notice.textContent =
+        `Estamos fechados no momento. Você pode enviar o pedido e ele será atendido quando abrirmos (${nextOpeningText()}).`;
+    }
+
+    $("checkoutForm").hidden = false;
+    $("checkoutDone").hidden = true;
+
+    updateFulfillment();
+
+    closeCart();
+
+    $("checkoutModal").hidden = false;
+
+  } catch (error) {
+    console.error(error);
+
+    toast("Não foi possível atualizar as informações do pedido.");
   }
-
-const savedBairro = getSavedBairro();
-
-$("checkoutBairro").innerHTML = bairroOptionsHTML(findBairro(savedBairro) ? savedBairro : "");
-  $("paymentMethod").innerHTML = PAYMENT_METHODS.map((m) => `<option>${escapeHTML(m)}</option>`).join("");
-  $("changeWrap").hidden = true;
-
-  const notice = $("closedNotice");
-  notice.hidden = isOpenNow();
-  if (!notice.hidden) {
-    notice.textContent = `Estamos fechados no momento. Você pode enviar o pedido e ele será atendido quando abrirmos (${nextOpeningText()}).`;
-  }
-
-  $("checkoutForm").hidden = false;
-  $("checkoutDone").hidden = true;
-  showError("");
-  updateTotals();
-  closeCart();
-  $("checkoutModal").hidden = false;
 }
 
 function closeCheckout() {
@@ -80,213 +203,335 @@ function buildWhatsAppText(order) {
   const lines = [
     `*Novo pedido #${order.id}* — ${getState().business.name}`,
     "",
-    ...order.items.map((i) => `${i.qty}× ${i.name} — ${money(i.price * i.qty)}`),
+    ...order.items.map(i =>
+      `${i.qty}× ${i.name} — ${money(i.price * i.qty)}`
+    ),
     "",
     `Subtotal: ${money(order.subtotal)}`,
-    `Entrega (${order.bairro}): ${money(order.fee)}`,
+
+    order.fulfillment === "pickup"
+      ? "Retirada no estabelecimento"
+      : `Entrega (${order.bairro}): ${money(order.fee)}`,
+
     `*Total: ${money(order.total)}*`,
     "",
     `Cliente: ${order.customer.name} — ${order.customer.phone}`,
-    `Endereço: ${order.address}`,
-    `Pagamento: ${order.payment}${order.change ? ` (troco para ${money(order.change)})` : ""}`,
+
+    order.fulfillment === "pickup"
+      ? "Recebimento: retirada no local"
+      : `Endereço: ${order.address}`,
+
+    `Pagamento: ${order.payment}${order.change
+      ? ` (troco para ${money(order.change)})`
+      : ""}`
   ];
-  if (order.notes) lines.push(`Obs.: ${order.notes}`);
+
+  if (order.notes) {
+    lines.push(`Obs.: ${order.notes}`);
+  }
+
   return lines.join("\n");
 }
 
 export function whatsappLink(number, text) {
   let n = digits(number);
-  if (n.length === 10 || n.length === 11) n = `55${n}`;
+
+  if (n.length === 10 || n.length === 11) {
+    n = `55${n}`;
+  }
+
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
 
 async function placeOrder(e) {
   e.preventDefault();
 
-  const submitButton = $("checkoutForm")
-    .querySelector('[type="submit"]');
+  const button = $("placeOrderBtn");
 
-  if (submitButton?.disabled) return;
+  if (button.disabled) return;
 
-  if (submitButton) submitButton.disabled = true;
+  button.disabled = true;
+
+  const fields = Array.from(
+    $("checkoutForm").querySelectorAll(
+      "input, select, textarea"
+    )
+  ).filter(field => !field.disabled);
+
+  fields.forEach(field => {
+    field.disabled = true;
+  });
 
   try {
+    showError("");
     await submitOrder();
+
   } catch (error) {
     console.error(error);
-    showError(error.message || "Erro ao finalizar pedido.");
+
+    showError(
+      error.message || "Erro ao finalizar pedido."
+    );
+
   } finally {
-    if (submitButton) submitButton.disabled = false;
+    fields.forEach(field => {
+      field.disabled = false;
+    });
+
+    button.disabled = false;
   }
 }
 
 async function submitOrder() {
-  const selectedAreaId = $("checkoutBairro").value;
-  const previousArea = findBairro(selectedAreaId);
-  const previousFee = previousArea?.fee;
+  const pickup = isPickup();
 
-  const previousRows = JSON.stringify(
-    getCartRows().map(item => ({
-      id: item.id,
-      price: item.price,
-      qty: item.qty
-    }))
+  const selectedAreaId = pickup
+    ? ""
+    : $("checkoutBairro").value;
+
+  const previousFee = displayedFee;
+  const previousRows = displayedRows;
+
+  try {
+    await Promise.all([
+      syncProducts(),
+      syncBusiness(),
+      syncAreas()
+    ]);
+
+    renderCart();
+
+  } catch (error) {
+    console.error(error);
+
+    return showError(
+      "Não foi possível conferir os valores do pedido. Tente novamente."
+    );
+  }
+
+  const bairro = pickup
+    ? null
+    : findBairro(selectedAreaId);
+
+  $("checkoutBairro").innerHTML = bairroOptionsHTML(
+    bairro ? selectedAreaId : ""
   );
-try {
-  await Promise.all([
-    syncProducts(),
-    syncBusiness(),
-    syncAreas()
-  ]);
-
-  renderCart();
-
-} catch (error) {
-  console.error(error);
-
-  return showError(
-    "Não foi possível conferir os valores do pedido. Tente novamente."
-  );
-}
-
-const updatedArea = findBairro(selectedAreaId);
-
-$("checkoutBairro").innerHTML = bairroOptionsHTML(
-  updatedArea ? selectedAreaId : ""
-);
-
-updateTotals();
-
-if (selectedAreaId && !updatedArea) {
-  return showError(
-    "Este bairro não está mais disponível para entrega."
-  );
-}
-
-if (updatedArea && previousFee !== updatedArea.fee) {
-  return showError(
-    "A taxa de entrega foi atualizada. Confira o novo total antes de confirmar."
-  );
-}
 
   const rows = getCartRows();
 
-  const updatedRows = JSON.stringify(
-    rows.map(item => ({
-      id: item.id,
-      price: item.price,
-      qty: item.qty
-    }))
-  );
-
-  if (previousRows !== updatedRows) {
+  if (previousRows !== cartSnapshot()) {
     closeCheckout();
 
-    toast(
+    return toast(
       "O cardápio foi atualizado. Confira seu carrinho antes de continuar."
     );
-
-    return;
   }
-  const apiItems = rows.map((item) => ({
-    product_id: Number(item.id), quantity: Number(item.qty),
-  }));
-  if (!rows.length) return showError("Seu carrinho está vazio.");
+
+  updateTotals();
+
+  if (!pickup && selectedAreaId && !bairro) {
+    return showError(
+      "Este bairro não está mais disponível para entrega."
+    );
+  }
+
+  if (!pickup && bairro && previousFee !== bairro.fee) {
+    return showError(
+      "A taxa de entrega foi atualizada. Confira o novo total antes de confirmar."
+    );
+  }
+
+  if (!rows.length) {
+    return showError("Seu carrinho está vazio.");
+  }
 
   const name = $("checkoutName").value.trim();
   const phone = $("checkoutPhone").value.trim();
   const street = $("checkoutStreet").value.trim();
-  const bairro = findBairro($("checkoutBairro").value);
+  const complement = $("checkoutComplement").value.trim();
 
-  if (!name) return showError("Informe seu nome.");
-  if (digits(phone).length < 10) return showError("Informe um telefone com DDD.");
-  if (!bairro) return showError("Escolha o bairro de entrega.");
-  if (!street) return showError("Informe a rua e o número.");
+  if (!name) {
+    return showError("Informe seu nome.");
+  }
+
+  if (digits(phone).length < 10) {
+    return showError("Informe um telefone com DDD.");
+  }
+
+  if (!pickup && !bairro) {
+    return showError("Escolha o bairro de entrega.");
+  }
+
+  if (!pickup && !street) {
+    return showError("Informe a rua e o número.");
+  }
 
   const method = $("paymentMethod").value;
   const apiPayment = method === "Pix" ? "pix" : "cash";
+
   const subtotal = cartSubtotal();
-  const complement = $("checkoutComplement").value.trim();
+  const fee = pickup ? 0 : bairro.fee;
+
+  const changeText = $("checkoutChange").value.trim();
+
+  const change = method === "Dinheiro" && changeText
+    ? Number(changeText.replace(",", "."))
+    : 0;
+
+  if (!Number.isFinite(change) || change < 0) {
+    return showError("Informe um valor de troco válido.");
+  }
+
+  if (change > 0 && change < subtotal + fee) {
+    return showError(
+      "O valor informado para troco é menor que o total."
+    );
+  }
+
   const user = await currentUser();
 
+  if (!user) {
+    return showError("Faça login para finalizar seu pedido.");
+  }
+
   const order = {
-    id: Date.now().toString(36).slice(-5).toUpperCase(),
-    createdAt: new Date().toISOString(),
-    status: "novo",
-    userId: user?.id ?? null,
+    fulfillment: pickup ? "pickup" : "delivery",
+
     customer: { name, phone },
-    bairro: bairro.name,
-    address: [street, complement, bairro.name].filter(Boolean).join(" — "),
-    items: rows.map((r) => ({ id: r.id, name: r.name, price: r.price, qty: r.qty })),
+
+    bairro: pickup ? null : bairro.name,
+
+    address: pickup
+      ? null
+      : [street, complement, bairro.name]
+          .filter(Boolean)
+          .join(" — "),
+
+    items: rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      price: r.price,
+      qty: r.qty
+    })),
+
     subtotal,
-    fee: bairro.fee,
-    total: subtotal + bairro.fee,
+    fee,
+    total: subtotal + fee,
     payment: method,
-    change: method === "Dinheiro" ? Number(String($("checkoutChange").value).replace(",", ".")) || 0 : 0,
-    notes: $("checkoutNotes").value.trim(),
+    change,
+    notes: $("checkoutNotes").value.trim()
   };
-if (!user) {
-  return showError("Faça login para finalizar seu pedido.");
-}
 
-const apiOrder = {
-  fulfillment: "delivery",
-  customer_name: name,
-  customer_phone: phone,
-  area_id: bairro.id,
-  address: order.address,
-  payment: apiPayment,
-  notes: order.notes,
-  items: apiItems,
-};
+  const apiOrder = {
+    fulfillment: order.fulfillment,
+    customer_name: name,
+    customer_phone: phone,
+    payment: apiPayment,
+    notes: order.notes,
 
-if (apiPayment === "cash" && order.change > 0) {
-  apiOrder.change_for_cents = Math.round(order.change * 100);
-}
+    items: rows.map(item => ({
+      product_id: Number(item.id),
+      quantity: Number(item.qty)
+    }))
+  };
 
-const result = await createOrder(apiOrder);
+  if (!pickup) {
+    apiOrder.area_id = bairro.id;
+    apiOrder.address = order.address;
+  }
 
-order.id = result.id;
-order.total = result.total_cents / 100;
+  if (apiPayment === "cash" && change > 0) {
+    apiOrder.change_for_cents = Math.round(change * 100);
+  }
 
-  saveBairro(bairro.id);
+  const result = await createOrder(apiOrder);
+
+  order.id = result.id;
+  order.total = result.total_cents / 100;
+
+  if (!pickup) {
+    saveBairro(bairro.id);
+  }
+
   clearCart();
 
   const number = getState().business.whatsapp;
-  $("checkoutForm").hidden = true;
-  const done = $("checkoutDone");
-  done.hidden = false;
-  done.innerHTML = `
-    <span class="eyebrow">pedido #${order.id}</span>
-    <h2>Pedido registrado!</h2>
-    <p>Total de <b>${money(order.total)}</b> · entrega estimada em ${bairro.min}–${bairro.max} min.</p>
-    ${
-      number
-        ? `<p>Seu pedido foi registrado. Se desejar, entre em contato pelo WhatsApp:</p>
-           <a class="primary-btn full" target="_blank" rel="noopener" href="${whatsappLink(number, buildWhatsAppText(order))}">Enviar pelo WhatsApp</a>`
-        : `<p class="mini-note">Neste protótipo ainda não há um WhatsApp configurado para receber pedidos (configure em Área da dona › Estabelecimento).</p>`
-    }
 
+  const receivingText = pickup
+    ? "Retirada no estabelecimento."
+    : `Entrega estimada em ${bairro.min}–${bairro.max} min.`;
+
+  $("checkoutForm").hidden = true;
+
+  const done = $("checkoutDone");
+
+  done.hidden = false;
+
+  done.innerHTML = `
+    <span class="eyebrow">pedido #${Number(order.id)}</span>
+
+    <h2>Pedido registrado!</h2>
+
+    <p>
+      Total de <b>${money(order.total)}</b> ·
+      ${receivingText}
+    </p>
+
+    ${number
+      ? `<p>Seu pedido foi registrado. Se desejar, entre em contato pelo WhatsApp:</p>
+
+         <a class="primary-btn full"
+           target="_blank"
+           rel="noopener"
+           href="${escapeHTML(whatsappLink(number, buildWhatsAppText(order)))}">
+           Enviar pelo WhatsApp
+         </a>`
+
+      : `<p class="mini-note">
+           O WhatsApp do estabelecimento ainda não foi configurado.
+         </p>`
+    }
 
     <a class="primary-btn full" href="pedidos.html">
       Acompanhar meu pedido
     </a>
 
-    <button class="ghost-btn full" type="button" data-close="checkoutModal">
+    <button class="ghost-btn full"
+      type="button"
+      data-close="checkoutModal">
       Fechar
-    </button>`;
+    </button>
+  `;
 }
 
 export function initCheckout() {
   $("checkoutBtn").addEventListener("click", openCheckout);
+
   $("checkoutForm").addEventListener("submit", placeOrder);
-  $("checkoutBairro").addEventListener("change", updateTotals);
+
+  $("checkoutFulfillment").addEventListener(
+    "change",
+    updateFulfillment
+  );
+
+  $("checkoutBairro").addEventListener(
+    "change",
+    updateTotals
+  );
+
   $("paymentMethod").addEventListener("change", () => {
-    $("changeWrap").hidden = $("paymentMethod").value !== "Dinheiro";
+    $("changeWrap").hidden =
+      $("paymentMethod").value !== "Dinheiro";
   });
+
   bindPhoneMask($("checkoutPhone"));
 
-  $("checkoutModal").addEventListener("click", (e) => {
-    if (e.target === $("checkoutModal") || e.target.closest('[data-close="checkoutModal"]')) closeCheckout();
+  $("checkoutModal").addEventListener("click", e => {
+    if (
+      e.target === $("checkoutModal") ||
+      e.target.closest('[data-close="checkoutModal"]')
+    ) {
+      closeCheckout();
+    }
   });
 }
