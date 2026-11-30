@@ -5,6 +5,7 @@ import { initDelivery, renderDelivery } from "./admin-delivery.js";
 import { initItems, renderItems } from "./admin-items.js";
 import { initOrders, renderOrders } from "./admin-orders.js";
 import { $, toast } from "./utils.js";
+import { initReports, renderReports } from "./admin-reports.js";
 
 const loginSection = $("adminLoginSection");
 const dashSection = $("adminDashboardSection");
@@ -96,6 +97,9 @@ function initTabs() {
       if (tab.dataset.adminTab === "items") {
         renderItems();
       }
+      if (tab.dataset.adminTab === "reports") {
+  renderReports();
+}
     })
   );
 }
@@ -125,6 +129,7 @@ initBusiness();
 initDelivery();
 initItems();
 initOrders();
+initReports();
 
 $("adminLoginForm").addEventListener("submit", handleLogin);
 $("logoutBtn").addEventListener("click", logout);

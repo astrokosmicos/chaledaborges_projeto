@@ -1,13 +1,25 @@
-import { fetchOrders, updateOrderStatus } from "./auth.js";
+import {
+  fetchOrders,
+  updateOrderStatus,
+  confirmOrderPayment
+} from "./auth.js";
+
 import { whatsappLink } from "./checkout.js";
-import { $, escapeHTML, money, formatDateTime, toast } from "./utils.js";
+
+import {
+  $,
+  escapeHTML,
+  money,
+  formatDateTime,
+  toast
+} from "./utils.js";
 
 const STATUS_LABELS = {
   received: "Recebido",
   preparing: "Em preparação",
   ready: "Pronto",
   completed: "Concluído",
-  cancelled: "Cancelado",
+  cancelled: "Cancelado"
 };
 
 const ALLOWED_STATUS = {
@@ -15,7 +27,7 @@ const ALLOWED_STATUS = {
   preparing: ["ready", "cancelled"],
   ready: ["completed", "cancelled"],
   completed: [],
-  cancelled: [],
+  cancelled: []
 };
 
 export async function renderOrders() {
@@ -25,80 +37,115 @@ export async function renderOrders() {
     $("ordersCount").textContent = orders.length;
 
     $("adminOrdersList").innerHTML = orders.length
-      ? orders.map((o) => `
-        <article class="order-card" data-id="${o.id}">
-          <header>
-            <div>
-              <strong>#${escapeHTML(String(o.id))}</strong>
-              <small>${formatDateTime(o.created_at)}</small>
-            </div>
+      ? orders.map(o => {
 
-            <select data-act="status" aria-label="Status do pedido"
-              ${ALLOWED_STATUS[o.status].length === 0 ? "disabled" : ""}>
+        const allowed = ALLOWED_STATUS[o.status] || [];
 
-              <option value="${o.status}" selected>
-                ${STATUS_LABELS[o.status]}
-              </option>
+        const paid = o.payment_status === "confirmed";
 
-              ${ALLOWED_STATUS[o.status].map((s) => `
-                <option value="${s}">
-                  ${STATUS_LABELS[s]}
+        return `
+          <article class="order-card" data-id="${Number(o.id)}">
+
+            <header>
+              <div>
+                <strong>#${Number(o.id)}</strong>
+                <small>${formatDateTime(o.created_at)}</small>
+              </div>
+
+              <select data-act="status"
+                aria-label="Status do pedido"
+                ${allowed.length === 0 ? "disabled" : ""}>
+
+                <option value="${escapeHTML(o.status)}" selected>
+                  ${escapeHTML(STATUS_LABELS[o.status] || o.status)}
                 </option>
-              `).join("")}
 
-            </select>
-          </header>
+                ${allowed.map(s => `
+                  <option value="${s}">
+                    ${STATUS_LABELS[s]}
+                  </option>
+                `).join("")}
 
-          <p>
-            <b>${escapeHTML(o.customer_name)}</b>
-            · ${escapeHTML(o.customer_phone)}
-            <br>
-            ${escapeHTML(o.address || "Retirada no local")}
-          </p>
+              </select>
+            </header>
 
-          <ul>
-            ${o.items.map((i) => `
-              <li>
-                ${i.quantity}× ${escapeHTML(i.product_name)}
-              </li>
-            `).join("")}
-          </ul>
-
-          ${o.notes ? `
-            <p class="order-notes">
-              Obs.: ${escapeHTML(o.notes)}
+            <p>
+              <b>${escapeHTML(o.customer_name)}</b>
+              · ${escapeHTML(o.customer_phone)}
+              <br>
+              ${escapeHTML(o.address || "Retirada no local")}
             </p>
-          ` : ""}
 
-          <footer>
-            <span>
-              ${o.payment === "pix" ? "Pix" : "Dinheiro"}
-              ${o.change_for_cents
-                ? ` (troco p/ ${money(o.change_for_cents / 100)})`
-                : ""}
-              · entrega ${money(o.fee_cents / 100)}
-            </span>
+            <ul>
+              ${o.items.map(i => `
+                <li>
+                  ${Number(i.quantity)}×
+                  ${escapeHTML(i.product_name)}
+                </li>
+              `).join("")}
+            </ul>
 
-            <strong>${money(o.total_cents / 100)}</strong>
+            ${o.notes ? `
+              <p class="order-notes">
+                Obs.: ${escapeHTML(o.notes)}
+              </p>
+            ` : ""}
 
-            <a class="ghost-btn"
-               target="_blank"
-               rel="noopener"
-               href="${whatsappLink(
-                 o.customer_phone,
-                 `Olá, ${o.customer_name}! Sobre o seu pedido #${o.id}...`
-               )}">
-              Chamar cliente
-            </a>
-          </footer>
-        </article>
-      `).join("")
+            <p>
+              Forma de pagamento:
+              <strong>
+                ${o.payment === "pix" ? "Pix" : "Dinheiro"}
+              </strong>
+            </p>
+
+            <p class="${paid ? "payment-confirmed" : "payment-pending"}">
+              ${paid
+                ? "Pagamento confirmado"
+                : "Pagamento não confirmado"}
+            </p>
+
+            ${o.payment_status === "pending" &&
+              o.status !== "cancelled" ? `
+                <button class="primary-btn"
+                  data-act="payment" type="button">
+                  Confirmar pagamento
+                </button>
+            ` : ""}
+
+            <footer>
+              <span>
+                ${o.change_for_cents
+                  ? `Troco p/ ${money(o.change_for_cents / 100)} · `
+                  : ""}
+
+                Entrega ${money(o.fee_cents / 100)}
+              </span>
+
+              <strong>${money(o.total_cents / 100)}</strong>
+
+              <a class="ghost-btn"
+                target="_blank"
+                rel="noopener"
+                href="${escapeHTML(whatsappLink(
+                  o.customer_phone,
+                  `Olá, ${o.customer_name}! Sobre o seu pedido #${o.id}...`
+                ))}">
+                Chamar cliente
+              </a>
+            </footer>
+
+          </article>
+        `;
+
+      }).join("")
+
       : `<div class="empty-state">
-           Nenhum pedido registrado.
-         </div>`;
+          Nenhum pedido registrado.
+        </div>`;
 
   } catch (error) {
     $("ordersCount").textContent = "—";
+
     $("adminOrdersList").innerHTML = `
       <div class="empty-state">
         ${escapeHTML(error.message)}
@@ -108,7 +155,9 @@ export async function renderOrders() {
 }
 
 export function initOrders() {
-  $("adminOrdersList").addEventListener("change", async (e) => {
+
+  $("adminOrdersList").addEventListener("change", async e => {
+
     if (e.target.dataset.act !== "status") return;
 
     const id = e.target.closest(".order-card").dataset.id;
@@ -119,8 +168,36 @@ export function initOrders() {
     try {
       await updateOrderStatus(id, status);
       toast("Status atualizado");
+
     } catch (error) {
       toast(error.message);
+
+    } finally {
+      await renderOrders();
+    }
+  });
+
+  $("adminOrdersList").addEventListener("click", async e => {
+
+    const button = e.target.closest('[data-act="payment"]');
+
+    if (!button) return;
+
+    const id = button.closest(".order-card").dataset.id;
+
+    if (!window.confirm(
+      `Confirma que recebeu o pagamento do pedido #${id}?`
+    )) return;
+
+    button.disabled = true;
+
+    try {
+      await confirmOrderPayment(id);
+      toast("Pagamento confirmado!");
+
+    } catch (error) {
+      toast(error.message);
+
     } finally {
       await renderOrders();
     }

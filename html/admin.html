@@ -65,6 +65,8 @@
         <button data-admin-tab="items">Cardápio</button>
 
         <button data-admin-tab="orders">Pedidos</button>
+
+        <button data-admin-tab="reports">Relatórios</button>
       </div>
 
       <!-- ESTABELECIMENTO -->
@@ -211,6 +213,83 @@
         <div id="adminOrdersList"></div>
 
       </div>
+      <!-- RELATÓRIOS -->
+
+<div class="admin-panel" id="admin-reports">
+
+  <h3>Relatório de vendas</h3>
+
+  <p class="modal-lead">
+    Acompanhe as vendas do estabelecimento por período.
+  </p>
+
+  <div class="form-grid">
+
+    <label for="reportFrom">Data inicial
+      <input type="date" id="reportFrom">
+    </label>
+
+    <label for="reportTo">Data final
+      <input type="date" id="reportTo">
+    </label>
+
+  </div>
+
+  <div class="report-actions">
+
+    <button class="primary-btn" id="loadReport" type="button">
+      Consultar
+    </button>
+
+    <button class="ghost-btn" id="reportToday" type="button">
+      Hoje
+    </button>
+
+    <button class="ghost-btn" id="reportMonth" type="button">
+      Este mês
+    </button>
+
+    <button class="ghost-btn" id="exportReport" type="button">
+      Exportar CSV
+    </button>
+
+  </div>
+
+  <p id="reportError" class="form-error" hidden></p>
+
+  <div class="report-grid">
+
+    <div class="report-card">
+      <small>Valor dos pedidos concluídos</small>
+      <strong id="reportRevenue">—</strong>
+    </div>
+
+    <div class="report-card">
+      <small>Pedidos concluídos</small>
+      <strong id="reportCompleted">—</strong>
+    </div>
+
+    <div class="report-card">
+      <small>Ticket médio</small>
+      <strong id="reportAverage">—</strong>
+    </div>
+
+    <div class="report-card">
+      <small>Total de pedidos</small>
+      <strong id="reportTotal">—</strong>
+    </div>
+
+  </div>
+
+  <h3>Pedidos por status</h3>
+
+  <div id="reportStatus"></div>
+
+  <h3>Produtos mais vendidos</h3>
+
+  <div id="reportProducts"></div>
+
+</div>
 
     </div>
   </main>

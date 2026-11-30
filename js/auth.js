@@ -318,3 +318,22 @@ export async function updateArea(id, area) {
     area
   );
 }
+export async function fetchReports(from, to) {
+  const params = new URLSearchParams({ from, to });
+
+  return settingsRequest(`/admin/reports?${params}`);
+}
+
+export function reportExportURL(from, to) {
+  const params = new URLSearchParams({ from, to });
+
+  return `${API_URL}/admin/reports/export?${params}`;
+}
+
+export async function confirmOrderPayment(id) {
+  return settingsRequest(
+    `/orders/${encodeURIComponent(id)}/payment`,
+    "PATCH",
+    {}
+  );
+}

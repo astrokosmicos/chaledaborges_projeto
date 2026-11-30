@@ -1701,3 +1701,74 @@ footer p {
     padding: 16px;
   }
 }
+/* Relatórios administrativos */
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin: 20px 0;
+}
+
+.report-card {
+  background: #fffdf8;
+  border: 1px solid #deded5;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-card small {
+  color: #666;
+}
+
+.report-card strong {
+  font-size: 26px;
+  color: #1c4b39;
+}
+
+.report-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 12px;
+  border-bottom: 1px solid #deded5;
+}
+
+.report-row strong {
+  color: #1c4b39;
+}
+
+#admin-reports h3 {
+  margin: 20px 0 12px;
+}
+
+.payment-confirmed {
+  color: #1c4b39;
+  font-weight: 600;
+}
+
+.payment-pending {
+  color: #986500;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .report-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-row {
+    flex-wrap: wrap;
+  }
+}
