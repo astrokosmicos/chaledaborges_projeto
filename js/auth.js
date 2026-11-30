@@ -7,6 +7,7 @@ let csrfToken = null;
 async function getCsrfToken() {
   const response = await fetch(`${API_URL}/session`, {
     credentials: "same-origin",
+    cache: "no-store",
   });
 
   const data = await response.json();
@@ -93,9 +94,11 @@ export async function loginUser(email, password) {
 
   return data.user;
 }
+
 export async function currentUser() {
   const response = await fetch(`${API_URL}/session`, {
     credentials: "same-origin",
+    cache: "no-store",
   });
 
   const data = await response.json();
@@ -108,6 +111,7 @@ export async function currentUser() {
 
   return data.user || null;
 }
+
 export async function logoutUser() {
   await getCsrfToken();
 
@@ -152,20 +156,16 @@ export async function createOrder(order) {
 
   return data;
 }
-export async function fetchOrders() {
-  const response = await fetch(`${API_URL}/orders`, {
-    credentials: "same-origin",
-    cache: "no-store",
+
+export async function fetchOrders(page = 1, scope = "mine") {
+  const params = new URLSearchParams({
+    page: String(page),
+    scope
   });
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.error || "Erro ao consultar pedidos.");
-  }
-
-  return data.orders;
+  return settingsRequest(`/orders?${params}`);
 }
+
 export async function updateOrderStatus(id, status) {
   await getCsrfToken();
 
@@ -190,9 +190,11 @@ export async function updateOrderStatus(id, status) {
 
   return data;
 }
+
 export async function fetchProducts() {
   const response = await fetch(`${API_URL}/products/manage`, {
     credentials: "same-origin",
+    cache: "no-store",
   });
 
   const data = await response.json();
@@ -247,6 +249,7 @@ export async function updateProduct(id, product) {
 
   return data;
 }
+
 export async function fetchPublicProducts() {
   const response = await fetch(`${API_URL}/products`, {
     credentials: "same-origin",
@@ -261,6 +264,7 @@ export async function fetchPublicProducts() {
 
   return data.products;
 }
+
 async function settingsRequest(path, method = "GET", body = null) {
   const headers = {
     Accept: "application/json"
@@ -271,7 +275,7 @@ async function settingsRequest(path, method = "GET", body = null) {
     headers["X-CSRF-Token"] = await getCsrfToken();
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${API_URL}${path}`, {
     method,
     credentials: "same-origin",
     cache: "no-store",
@@ -282,7 +286,9 @@ async function settingsRequest(path, method = "GET", body = null) {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error || "Não foi possível concluir a operação.");
+    throw new Error(
+      data.error || "Não foi possível concluir a operação."
+    );
   }
 
   return data;
@@ -318,6 +324,7 @@ export async function updateArea(id, area) {
     area
   );
 }
+
 export async function fetchReports(from, to) {
   const params = new URLSearchParams({ from, to });
 

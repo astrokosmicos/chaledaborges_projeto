@@ -112,8 +112,21 @@ function renderOrder(order) {
     </article>
   `;
 }
+let currentPage = 1;
+let totalPages = 1;
 
-async function loadOrders() {
+function updatePagination() {
+  $("myOrdersPagination").hidden = totalPages <= 1;
+
+  $("myOrdersPage").textContent =
+    `Página ${currentPage} de ${totalPages}`;
+
+  $("myOrdersPrevious").disabled = currentPage <= 1;
+
+  $("myOrdersNext").disabled = currentPage >= totalPages;
+}
+
+async function loadOrders(page = currentPage) {
   const button = $("refreshMyOrders");
   const list = $("myOrdersList");
   const message = $("ordersMessage");
@@ -122,7 +135,12 @@ async function loadOrders() {
 
   button.disabled = true;
 
+  $("myOrdersPrevious").disabled = true;
+  $("myOrdersNext").disabled = true;
+  $("myOrdersPagination").hidden = true;
+
   list.innerHTML = "";
+
   message.hidden = false;
   message.textContent = "Carregando pedidos...";
 
@@ -137,20 +155,27 @@ async function loadOrders() {
       return;
     }
 
-    const orders = await fetchOrders();
+    const data = await fetchOrders(page, "mine");
 
-    const myOrders = orders.filter(
-      order => Number(order.user_id) === Number(user.id)
-    );
+    currentPage = Number(data.page);
+    totalPages = Number(data.pages);
+
+    const myOrders = data.orders;
 
     if (!myOrders.length) {
-      message.textContent = "Você ainda não possui pedidos.";
+      message.textContent =
+        "Você ainda não possui pedidos.";
+
       return;
     }
 
-    list.innerHTML = myOrders.map(renderOrder).join("");
+    list.innerHTML = myOrders
+      .map(renderOrder)
+      .join("");
 
     message.hidden = true;
+
+    updatePagination();
 
   } catch (error) {
     console.error(error);
@@ -165,10 +190,26 @@ async function loadOrders() {
 
 mountShell();
 
-$("refreshMyOrders").addEventListener("click", loadOrders);
+$("refreshMyOrders").addEventListener("click", () => {
+  loadOrders(currentPage);
+});
 
-loadOrders();
+$("myOrdersPrevious").addEventListener("click", () => {
+  if (currentPage > 1) {
+    loadOrders(currentPage - 1);
+  }
+});
+
+$("myOrdersNext").addEventListener("click", () => {
+  if (currentPage < totalPages) {
+    loadOrders(currentPage + 1);
+  }
+});
+
+loadOrders(1);
 
 window.addEventListener("pageshow", event => {
-  if (event.persisted) loadOrders();
+  if (event.persisted) {
+    loadOrders(currentPage);
+  }
 });

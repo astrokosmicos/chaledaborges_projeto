@@ -30,11 +30,40 @@ const ALLOWED_STATUS = {
   cancelled: []
 };
 
-export async function renderOrders() {
-  try {
-    const orders = await fetchOrders();
+let currentPage = 1;
+let totalPages = 1;
+let loadingOrders = false;
+let updatingOrder = false;
 
-    $("ordersCount").textContent = orders.length;
+function updatePagination() {
+  $("adminOrdersPagination").hidden = totalPages <= 1;
+
+  $("adminOrdersPage").textContent =
+    `Página ${currentPage} de ${totalPages}`;
+
+  $("adminOrdersPrevious").disabled = currentPage <= 1;
+
+  $("adminOrdersNext").disabled = currentPage >= totalPages;
+}
+
+export async function renderOrders(page = currentPage) {
+  if (loadingOrders || updatingOrder) return;
+
+  loadingOrders = true;
+
+  $("refreshOrders").disabled = true;
+  $("adminOrdersPrevious").disabled = true;
+  $("adminOrdersNext").disabled = true;
+
+  try {
+    const data = await fetchOrders(page, "all");
+
+    const orders = data.orders;
+
+    currentPage = Number(data.page);
+    totalPages = Number(data.pages);
+
+    $("ordersCount").textContent = data.total;
 
     $("adminOrdersList").innerHTML = orders.length
       ? orders.map(o => {
@@ -73,7 +102,9 @@ export async function renderOrders() {
               <b>${escapeHTML(o.customer_name)}</b>
               · ${escapeHTML(o.customer_phone)}
               <br>
-              ${escapeHTML(o.address || "Retirada no local")}
+              ${o.fulfillment === "pickup"
+                ? "Retirada no local"
+                : escapeHTML(o.address || "")}
             </p>
 
             <ul>
@@ -118,7 +149,9 @@ export async function renderOrders() {
                   ? `Troco p/ ${money(o.change_for_cents / 100)} · `
                   : ""}
 
-                Entrega ${money(o.fee_cents / 100)}
+                ${o.fulfillment === "pickup"
+                  ? "Retirada grátis"
+                  : `Entrega ${money(o.fee_cents / 100)}`}
               </span>
 
               <strong>${money(o.total_cents / 100)}</strong>
@@ -143,15 +176,38 @@ export async function renderOrders() {
           Nenhum pedido registrado.
         </div>`;
 
+    updatePagination();
+
   } catch (error) {
     $("ordersCount").textContent = "—";
+
+    $("adminOrdersPagination").hidden = true;
 
     $("adminOrdersList").innerHTML = `
       <div class="empty-state">
         ${escapeHTML(error.message)}
       </div>
     `;
+
+  } finally {
+    loadingOrders = false;
+
+    $("refreshOrders").disabled = false;
   }
+}
+
+function lockOrderActions() {
+  updatingOrder = true;
+
+  $("refreshOrders").disabled = true;
+  $("adminOrdersPrevious").disabled = true;
+  $("adminOrdersNext").disabled = true;
+
+  $("adminOrdersList")
+    .querySelectorAll("select, button")
+    .forEach(element => {
+      element.disabled = true;
+    });
 }
 
 export function initOrders() {
@@ -160,20 +216,25 @@ export function initOrders() {
 
     if (e.target.dataset.act !== "status") return;
 
+    if (loadingOrders || updatingOrder) return;
+
     const id = e.target.closest(".order-card").dataset.id;
     const status = e.target.value;
 
-    e.target.disabled = true;
+    lockOrderActions();
 
     try {
       await updateOrderStatus(id, status);
+
       toast("Status atualizado");
 
     } catch (error) {
       toast(error.message);
 
     } finally {
-      await renderOrders();
+      updatingOrder = false;
+
+      await renderOrders(currentPage);
     }
   });
 
@@ -183,25 +244,44 @@ export function initOrders() {
 
     if (!button) return;
 
+    if (loadingOrders || updatingOrder) return;
+
     const id = button.closest(".order-card").dataset.id;
 
     if (!window.confirm(
       `Confirma que recebeu o pagamento do pedido #${id}?`
     )) return;
 
-    button.disabled = true;
+    lockOrderActions();
 
     try {
       await confirmOrderPayment(id);
+
       toast("Pagamento confirmado!");
 
     } catch (error) {
       toast(error.message);
 
     } finally {
-      await renderOrders();
+      updatingOrder = false;
+
+      await renderOrders(currentPage);
     }
   });
 
-  $("refreshOrders").addEventListener("click", renderOrders);
+  $("refreshOrders").addEventListener("click", () => {
+    renderOrders(1);
+  });
+
+  $("adminOrdersPrevious").addEventListener("click", () => {
+    if (currentPage > 1) {
+      renderOrders(currentPage - 1);
+    }
+  });
+
+  $("adminOrdersNext").addEventListener("click", () => {
+    if (currentPage < totalPages) {
+      renderOrders(currentPage + 1);
+    }
+  });
 }

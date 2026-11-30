@@ -1772,3 +1772,26 @@ footer p {
     flex-wrap: wrap;
   }
 }
+.orders-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 28px 0;
+  color: #1c4b39;
+}
+
+.orders-pagination[hidden] {
+  display: none;
+}
+
+.orders-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.orders-pagination span {
+  font-size: 14px;
+  font-weight: 600;
+}

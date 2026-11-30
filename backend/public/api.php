@@ -587,26 +587,74 @@ if ($path === '/api/orders' && $method === 'POST') {
     }
 
     // consulta os pedidos cadastrados
+    // consulta os pedidos cadastrados com paginação
     if ($path === '/api/orders' && $method === 'GET') {
         $uid = requireUser();
 
         $isAdmin = ($_SESSION['role'] ?? '') === 'admin';
 
-        $s = db()->prepare(
-            'SELECT o.*
-             FROM orders o ' .
-            ($isAdmin ? '' : 'WHERE o.user_id=? ') .
-            'ORDER BY o.id DESC LIMIT 300'
+        $scope = $_GET['scope'] ?? 'mine';
+
+        if (!in_array($scope, ['mine', 'all'], true)) {
+            send(['error' => 'Consulta inválida'], 422);
+        }
+
+        if ($scope === 'all' && !$isAdmin) {
+            send(['error' => 'Acesso negado'], 403);
+        }
+
+        $page = filter_var(
+            $_GET['page'] ?? 1,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
         );
 
-        $s->execute($isAdmin ? [] : [$uid]);
+        if ($page === false) {
+            send(['error' => 'Página inválida'], 422);
+        }
+
+        $limit = 20;
+
+        $where = $scope === 'all'
+            ? ''
+            : 'WHERE o.user_id = ?';
+
+        $params = $scope === 'all'
+            ? []
+            : [$uid];
+
+        $pdo = db();
+
+        $s = $pdo->prepare(
+            "SELECT COUNT(*) FROM orders o $where"
+        );
+
+        $s->execute($params);
+
+        $total = (int)$s->fetchColumn();
+
+        $pages = max(1, (int)ceil($total / $limit));
+
+        $page = min($page, $pages);
+
+        $offset = ($page - 1) * $limit;
+
+        $s = $pdo->prepare(
+            "SELECT o.*
+             FROM orders o
+             $where
+             ORDER BY o.id DESC
+             LIMIT $limit OFFSET $offset"
+        );
+
+        $s->execute($params);
 
         $orders = $s->fetchAll();
 
-        $items = db()->prepare(
-            'SELECT product_name,unit_price_cents,quantity
+        $items = $pdo->prepare(
+            'SELECT product_name, unit_price_cents, quantity
              FROM order_items
-             WHERE order_id=?'
+             WHERE order_id = ?'
         );
 
         foreach ($orders as &$o) {
@@ -616,7 +664,15 @@ if ($path === '/api/orders' && $method === 'POST') {
 
         unset($o);
 
-        send(['orders' => $orders]);
+        header('Cache-Control: no-store');
+
+        send([
+            'orders' => $orders,
+            'page' => $page,
+            'pages' => $pages,
+            'total' => $total,
+            'per_page' => $limit
+        ]);
     }
     // relatório geral de vendas
     if ($path === '/api/admin/reports' && $method === 'GET') {
