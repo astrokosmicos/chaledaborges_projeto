@@ -1,5 +1,6 @@
 /*cor padrão do sistema*/
 :root {
+    --green: #1c4b39;
     --bg:#f5f1e9;
     --paper:#fffdf8;
     --ink:#22211f;
@@ -73,7 +74,6 @@ a{
  
 }
 
-
 .about-mark{
     font-size: 30px;
 }
@@ -104,10 +104,7 @@ a{
     display: flex ;
     gap: 2rem;
     align-items: center;
-}
-
-.main-nav {
-    font-size: 14px;
+  font-size: 14px;
 }
 
 .main-nav a:hover,
@@ -251,7 +248,6 @@ a{
   font-weight: 600;
 }
 
-
 .hero-art {
   height: 470px;
   position: relative;
@@ -333,7 +329,6 @@ a{
   padding: 22px 8vw;
 }
 
-
 .quick-info>div {
   padding: 12px 25px;
   border-right: 1px solid rgba(255, 255, 255, .13);
@@ -342,11 +337,9 @@ a{
   column-gap: 8px;
 }
 
-
 .quick-info>div:last-child {
   border: 0;
 }
-
 
 .quick-info span {
   grid-row: span 2;
@@ -354,17 +347,14 @@ a{
   color: #d8ba90;
 }
 
-
 .quick-info strong {
   font-size: 13px;
 }
-
 
 .quick-info small {
   font-size: 11px;
   color: #aaa79f;
 }
-
 
 /*cardapio e busca */
 
@@ -374,14 +364,12 @@ a{
   padding: 100px 8vw;
 }
 
-
 .section-heading {
   display: flex;
   justify-content: space-between;
   align-items: end;
   gap: 30px;
 }
-
 
 .section-heading h2,
 .delivery-copy h2,
@@ -394,9 +382,6 @@ a{
   letter-spacing: -1px;
 }
 
-
-
-
 .search-wrap {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -407,7 +392,6 @@ a{
   width: min(330px, 100%);
 }
 
-
 .search-wrap input {
   border: 0;
   outline: 0;
@@ -415,16 +399,12 @@ a{
   width: 100%;
 }
 
-
-
-
 .category-tabs {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin: 35px 0;
 }
-
 
 .category-tabs button {
   border: 1px solid var(--line);
@@ -434,22 +414,17 @@ a{
   color: var(--muted);
 }
 
-
 .category-tabs button.active {
   background: var(--dark);
   color: #fff;
   border-color: var(--dark);
 }
 
-
-
-
 .menu-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
-
 
 .menu-card {
   background: var(--paper);
@@ -463,17 +438,14 @@ a{
   transition: .2s;
 }
 
-
 .menu-card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow);
 }
 
-
 .menu-card-content {
   flex: 1;
 }
-
 
 .menu-card-top,
 .menu-card-bottom {
@@ -483,7 +455,6 @@ a{
   gap: 10px;
 }
 
-
 .menu-card h3 {
   font-family: "Playfair Display", serif;
   font-size: 23px;
@@ -492,16 +463,12 @@ a{
   margin: 9px 0 0;
 }
 
-
 .menu-card p {
   font-size: 12px;
   color: var(--muted);
   line-height: 1.55;
   margin: 10px 0 18px;
 }
-
-
-
 
 .category-label,
 .featured-label {
@@ -510,11 +477,9 @@ a{
   text-transform: uppercase;
 }
 
-
 .category-label {
   color: var(--accent);
 }
-
 
 .featured-label {
   background: #e7dfd1;
@@ -523,12 +488,10 @@ a{
   border-radius: 999px;
 }
 
-
 .price {
   font-weight: 700;
   white-space: nowrap;
 }
-
 
 .add-btn {
   border: 1px solid var(--line);
@@ -538,7 +501,6 @@ a{
   font-weight: 700;
   white-space: nowrap;
 }
-
 
 .add-btn:hover {
   background: var(--dark);
@@ -626,11 +588,6 @@ a{
 
 .add-btn:disabled {
   cursor: not-allowed;
-  background: #e8e3d9;
-  color: var(--muted);
-}
-
-.add-btn:disabled:hover {
   background: #e8e3d9;
   color: var(--muted);
 }
@@ -1366,8 +1323,7 @@ footer p {
   font-size: 14px;
 }
 
-.admin-bairro-head,
-.admin-bairro-row {
+.admin-bairro-head {
   display: grid;
   grid-template-columns: 1.6fr 100px 100px 100px auto;
   gap: 8px;
@@ -1382,7 +1338,6 @@ footer p {
   padding-bottom: 6px;
 }
 
-.admin-bairro-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .admin-bairro-row.add { border: 0; margin-top: 10px; }
 
 .danger-btn {
@@ -1539,7 +1494,6 @@ footer p {
   .admin-item-row .primary-btn { grid-column: 1 / -1; width: 100%; }
   .admin-add-row { grid-template-columns: 1fr; }
   .admin-bairro-head { display: none; }
-  .admin-bairro-row { grid-template-columns: 1fr 1fr; }
   .admin-bairro-row input:first-child { grid-column: 1 / -1; }
   .admin-bairro-row .danger-btn,
   .admin-bairro-row .primary-btn { grid-column: 1 / -1; }
@@ -1607,7 +1561,7 @@ footer p {
 
 .customer-order-header h3 {
   margin: 0 0 6px;
-  color: #1c4b39;
+  color: var(--green);
 }
 
 .customer-order-header small {
@@ -1634,14 +1588,10 @@ footer p {
   color: #926019;
 }
 
-.customer-status.ready {
-  background: #dcebe1;
-  color: #1c4b39;
-}
-
+.customer-status.ready,
 .customer-status.completed {
   background: #dcebe1;
-  color: #1c4b39;
+  color: var(--green);
 }
 
 .customer-status.cancelled {
@@ -1680,7 +1630,7 @@ footer p {
 .customer-order-total {
   font-size: 19px;
   font-weight: 700;
-  color: #1c4b39;
+  color: var(--green);
 }
 
 #ordersMessage {
@@ -1733,7 +1683,7 @@ footer p {
 
 .report-card strong {
   font-size: 26px;
-  color: #1c4b39;
+  color: var(--green);
 }
 
 .report-row {
@@ -1746,7 +1696,7 @@ footer p {
 }
 
 .report-row strong {
-  color: #1c4b39;
+  color: var(--green);
 }
 
 #admin-reports h3 {
@@ -1754,7 +1704,7 @@ footer p {
 }
 
 .payment-confirmed {
-  color: #1c4b39;
+  color: var(--green);
   font-weight: 600;
 }
 
@@ -1779,11 +1729,7 @@ footer p {
   flex-wrap: wrap;
   gap: 16px;
   margin: 28px 0;
-  color: #1c4b39;
-}
-
-.orders-pagination[hidden] {
-  display: none;
+  color: var(--green);
 }
 
 .orders-pagination button:disabled {
@@ -1794,4 +1740,51 @@ footer p {
 .orders-pagination span {
   font-size: 14px;
   font-weight: 600;
+}
+/* Verificação de maioridade */
+.age-notice {
+    background: #fff8e8;
+    border: 1px solid #dfc28b;
+    border-left: 4px solid #b68a35;
+    border-radius: 12px;
+    padding: 16px;
+    margin: 16px 0;
+    color: #60491f;
+    font-size: 14px;
+    line-height: 1.6;
+}
+.age-notice strong {
+    display: block;
+    color: #60491f;
+    font-size: 15px;
+    margin-bottom: 8px;
+}
+.age-notice p { margin: 6px 0; }
+.age-notice small { display: block; margin-top: 8px; font-size: 12px; }
+.age-check,
+.modal .age-check {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #60491f;
+    cursor: pointer;
+}
+.age-check input[type="checkbox"] {
+    appearance: auto;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    padding: 0;
+    margin: 3px 0 0;
+    accent-color: var(--green);
+    cursor: pointer;
+}
+.age-check input:disabled { cursor: not-allowed; }
+@media (max-width: 600px) {
+    .age-notice { padding: 12px; font-size: 13px; }
+    .age-check, .modal .age-check { font-size: 13px; }
 }
