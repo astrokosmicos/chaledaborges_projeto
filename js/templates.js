@@ -109,6 +109,22 @@ export const checkoutModalHTML = `
 
       </div>
 
+      <div class="age-notice" id="checkoutAgeNotice" hidden>
+
+        <strong>Confirmação de maioridade</strong>
+
+        <p>
+          Apresente um documento oficial com foto na entrega ou retirada.
+          Sem comprovação de maioridade, as bebidas não serão entregues.
+        </p>
+
+        <label class="age-check">
+          <input type="checkbox" id="checkoutAgeDeclared">
+          Declaro ter 18 anos ou mais e concordo em apresentar meu documento.
+        </label>
+
+      </div>
+
       <p class="form-error" id="checkoutError" role="alert" hidden></p>
 
       <button class="primary-btn full" type="submit" id="placeOrderBtn">

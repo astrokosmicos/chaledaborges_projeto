@@ -35,17 +35,21 @@ let totalPages = 1;
 let loadingOrders = false;
 let updatingOrder = false;
 
+// Atualiza a paginação dos pedidos
 function updatePagination() {
   $("adminOrdersPagination").hidden = totalPages <= 1;
 
   $("adminOrdersPage").textContent =
     `Página ${currentPage} de ${totalPages}`;
 
-  $("adminOrdersPrevious").disabled = currentPage <= 1;
+  $("adminOrdersPrevious").disabled =
+    currentPage <= 1;
 
-  $("adminOrdersNext").disabled = currentPage >= totalPages;
+  $("adminOrdersNext").disabled =
+    currentPage >= totalPages;
 }
 
+// Carrega os pedidos cadastrados
 export async function renderOrders(page = currentPage) {
   if (loadingOrders || updatingOrder) return;
 
@@ -68,12 +72,20 @@ export async function renderOrders(page = currentPage) {
     $("adminOrdersList").innerHTML = orders.length
       ? orders.map(o => {
 
-        const allowed = ALLOWED_STATUS[o.status] || [];
+        const allowed =
+          ALLOWED_STATUS[o.status] || [];
 
-        const paid = o.payment_status === "confirmed";
+        const paid =
+          o.payment_status === "confirmed";
+
+        const hasAlcohol =
+          Number(o.contains_alcohol) === 1;
 
         return `
-          <article class="order-card" data-id="${Number(o.id)}">
+          <article class="order-card"
+            data-id="${Number(o.id)}"
+            data-alcohol="${hasAlcohol ? "1" : "0"}"
+            data-age-verified="${o.age_verified_at ? "1" : "0"}">
 
             <header>
               <div>
@@ -102,10 +114,66 @@ export async function renderOrders(page = currentPage) {
               <b>${escapeHTML(o.customer_name)}</b>
               · ${escapeHTML(o.customer_phone)}
               <br>
+
               ${o.fulfillment === "pickup"
                 ? "Retirada no local"
                 : escapeHTML(o.address || "")}
             </p>
+
+            ${hasAlcohol ? `
+              <div class="age-notice">
+
+                <strong>
+                  Pedido contém bebidas alcoólicas
+                </strong>
+
+                ${o.status === "cancelled" ? `
+                  <p>Pedido cancelado.</p>
+                ` : `
+                  <p>
+                    Confira um documento oficial com foto
+                    antes de entregar as bebidas.
+                  </p>
+
+                  ${o.age_declared_at ? `
+                    <p>
+                      Cliente declarou ter 18 anos ou mais.
+                    </p>
+                  ` : ""}
+
+                  ${o.age_verified_at ? `
+                    <p class="payment-confirmed">
+                      Maioridade conferida e registrada.
+                    </p>
+
+                    <small>
+                      Conferência:
+                      ${formatDateTime(o.age_verified_at)}
+                    </small>
+
+                  ` : o.status === "ready" ? `
+
+                    <label class="age-check">
+                      <input type="checkbox" data-act="age">
+
+                      Documento conferido e maioridade
+                      comprovada.
+                    </label>
+
+                    <small>
+                      Confirme somente após conferir
+                      presencialmente o documento.
+                    </small>
+
+                  ` : `
+                    <p>
+                      Conferência de documento pendente.
+                    </p>
+                  `}
+                `}
+
+              </div>
+            ` : ""}
 
             <ul>
               ${o.items.map(i => `
@@ -124,26 +192,39 @@ export async function renderOrders(page = currentPage) {
 
             <p>
               Forma de pagamento:
+
               <strong>
-                ${o.payment === "pix" ? "Pix" : "Dinheiro"}
+                ${o.payment === "pix"
+                  ? "Pix"
+                  : "Dinheiro"}
               </strong>
             </p>
 
-            <p class="${paid ? "payment-confirmed" : "payment-pending"}">
+            <p class="${paid
+              ? "payment-confirmed"
+              : "payment-pending"}">
+
               ${paid
                 ? "Pagamento confirmado"
                 : "Pagamento não confirmado"}
+
             </p>
 
             ${o.payment_status === "pending" &&
               o.status !== "cancelled" ? `
+
                 <button class="primary-btn"
-                  data-act="payment" type="button">
+                  data-act="payment"
+                  type="button">
+
                   Confirmar pagamento
+
                 </button>
+
             ` : ""}
 
             <footer>
+
               <span>
                 ${o.change_for_cents
                   ? `Troco p/ ${money(o.change_for_cents / 100)} · `
@@ -154,7 +235,9 @@ export async function renderOrders(page = currentPage) {
                   : `Entrega ${money(o.fee_cents / 100)}`}
               </span>
 
-              <strong>${money(o.total_cents / 100)}</strong>
+              <strong>
+                ${money(o.total_cents / 100)}
+              </strong>
 
               <a class="ghost-btn"
                 target="_blank"
@@ -163,8 +246,11 @@ export async function renderOrders(page = currentPage) {
                   o.customer_phone,
                   `Olá, ${o.customer_name}! Sobre o seu pedido #${o.id}...`
                 ))}">
+
                 Chamar cliente
+
               </a>
+
             </footer>
 
           </article>
@@ -172,13 +258,16 @@ export async function renderOrders(page = currentPage) {
 
       }).join("")
 
-      : `<div class="empty-state">
+      : `
+        <div class="empty-state">
           Nenhum pedido registrado.
-        </div>`;
+        </div>
+      `;
 
     updatePagination();
 
   } catch (error) {
+
     $("ordersCount").textContent = "—";
 
     $("adminOrdersPagination").hidden = true;
@@ -190,12 +279,15 @@ export async function renderOrders(page = currentPage) {
     `;
 
   } finally {
+
     loadingOrders = false;
 
     $("refreshOrders").disabled = false;
+
   }
 }
 
+// Bloqueia ações durante uma atualização
 function lockOrderActions() {
   updatingOrder = true;
 
@@ -204,84 +296,148 @@ function lockOrderActions() {
   $("adminOrdersNext").disabled = true;
 
   $("adminOrdersList")
-    .querySelectorAll("select, button")
+    .querySelectorAll("select, button, input")
     .forEach(element => {
       element.disabled = true;
     });
 }
 
+// Inicializa os eventos dos pedidos
 export function initOrders() {
 
-  $("adminOrdersList").addEventListener("change", async e => {
+  // Alteração do status
+  $("adminOrdersList").addEventListener(
+    "change",
+    async e => {
 
-    if (e.target.dataset.act !== "status") return;
+      if (e.target.dataset.act !== "status") return;
 
-    if (loadingOrders || updatingOrder) return;
+      if (loadingOrders || updatingOrder) return;
 
-    const id = e.target.closest(".order-card").dataset.id;
-    const status = e.target.value;
+      const card = e.target.closest(".order-card");
 
-    lockOrderActions();
+      const id = card.dataset.id;
 
-    try {
-      await updateOrderStatus(id, status);
+      const status = e.target.value;
 
-      toast("Status atualizado");
+      const hasAlcohol =
+        card.dataset.alcohol === "1";
 
-    } catch (error) {
-      toast(error.message);
+      const alreadyVerified =
+        card.dataset.ageVerified === "1";
 
-    } finally {
-      updatingOrder = false;
+      const ageVerified =
+        card.querySelector('[data-act="age"]')
+          ?.checked === true;
 
-      await renderOrders(currentPage);
+      // Impede a conclusão sem conferir o documento
+      if (
+        status === "completed" &&
+        hasAlcohol &&
+        !alreadyVerified &&
+        !ageVerified
+      ) {
+        toast(
+          "Confira o documento e confirme a maioridade antes de concluir."
+        );
+
+        e.target.value = "ready";
+
+        return;
+      }
+
+      lockOrderActions();
+
+      try {
+
+        await updateOrderStatus(
+          id,
+          status,
+          status === "completed" && ageVerified
+        );
+
+        toast("Status atualizado");
+
+      } catch (error) {
+
+        toast(error.message);
+
+      } finally {
+
+        updatingOrder = false;
+
+        await renderOrders(currentPage);
+
+      }
     }
-  });
+  );
 
-  $("adminOrdersList").addEventListener("click", async e => {
+  // Confirmação do pagamento
+  $("adminOrdersList").addEventListener(
+    "click",
+    async e => {
 
-    const button = e.target.closest('[data-act="payment"]');
+      const button =
+        e.target.closest('[data-act="payment"]');
 
-    if (!button) return;
+      if (!button) return;
 
-    if (loadingOrders || updatingOrder) return;
+      if (loadingOrders || updatingOrder) return;
 
-    const id = button.closest(".order-card").dataset.id;
+      const id =
+        button.closest(".order-card").dataset.id;
 
-    if (!window.confirm(
-      `Confirma que recebeu o pagamento do pedido #${id}?`
-    )) return;
+      if (!window.confirm(
+        `Confirma que recebeu o pagamento do pedido #${id}?`
+      )) return;
 
-    lockOrderActions();
+      lockOrderActions();
 
-    try {
-      await confirmOrderPayment(id);
+      try {
 
-      toast("Pagamento confirmado!");
+        await confirmOrderPayment(id);
 
-    } catch (error) {
-      toast(error.message);
+        toast("Pagamento confirmado!");
 
-    } finally {
-      updatingOrder = false;
+      } catch (error) {
 
-      await renderOrders(currentPage);
+        toast(error.message);
+
+      } finally {
+
+        updatingOrder = false;
+
+        await renderOrders(currentPage);
+
+      }
     }
-  });
+  );
 
-  $("refreshOrders").addEventListener("click", () => {
-    renderOrders(1);
-  });
-
-  $("adminOrdersPrevious").addEventListener("click", () => {
-    if (currentPage > 1) {
-      renderOrders(currentPage - 1);
+  // Atualiza a lista de pedidos
+  $("refreshOrders").addEventListener(
+    "click",
+    () => {
+      renderOrders(1);
     }
-  });
+  );
 
-  $("adminOrdersNext").addEventListener("click", () => {
-    if (currentPage < totalPages) {
-      renderOrders(currentPage + 1);
+  // Página anterior
+  $("adminOrdersPrevious").addEventListener(
+    "click",
+    () => {
+      if (currentPage > 1) {
+        renderOrders(currentPage - 1);
+      }
     }
-  });
+  );
+
+  // Próxima página
+  $("adminOrdersNext").addEventListener(
+    "click",
+    () => {
+      if (currentPage < totalPages) {
+        renderOrders(currentPage + 1);
+      }
+    }
+  );
 }

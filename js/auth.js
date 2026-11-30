@@ -20,6 +20,7 @@ async function getCsrfToken() {
   return csrfToken;
 }
 
+// Cadastro de clientes
 export async function registerUser({ name, email, phone, password }) {
   name = name.trim();
   email = email.trim().toLowerCase();
@@ -68,6 +69,7 @@ export async function registerUser({ name, email, phone, password }) {
   return data.user;
 }
 
+// Login
 export async function loginUser(email, password) {
   await getCsrfToken();
 
@@ -95,6 +97,7 @@ export async function loginUser(email, password) {
   return data.user;
 }
 
+// Consulta o usuário autenticado
 export async function currentUser() {
   const response = await fetch(`${API_URL}/session`, {
     credentials: "same-origin",
@@ -112,6 +115,7 @@ export async function currentUser() {
   return data.user || null;
 }
 
+// Logout
 export async function logoutUser() {
   await getCsrfToken();
 
@@ -135,6 +139,7 @@ export async function logoutUser() {
   return true;
 }
 
+// Registra um novo pedido
 export async function createOrder(order) {
   await getCsrfToken();
 
@@ -157,6 +162,7 @@ export async function createOrder(order) {
   return data;
 }
 
+// Consulta os pedidos com paginação
 export async function fetchOrders(page = 1, scope = "mine") {
   const params = new URLSearchParams({
     page: String(page),
@@ -166,7 +172,12 @@ export async function fetchOrders(page = 1, scope = "mine") {
   return settingsRequest(`/orders?${params}`);
 }
 
-export async function updateOrderStatus(id, status) {
+// Atualiza o status e registra a conferência de maioridade
+export async function updateOrderStatus(
+  id,
+  status,
+  ageVerified = false
+) {
   await getCsrfToken();
 
   const response = await fetch(
@@ -178,7 +189,10 @@ export async function updateOrderStatus(id, status) {
         "Content-Type": "application/json",
         "X-CSRF-Token": csrfToken,
       },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        status,
+        age_verified: ageVerified
+      }),
     }
   );
 
@@ -191,6 +205,7 @@ export async function updateOrderStatus(id, status) {
   return data;
 }
 
+// Consulta os produtos na área administrativa
 export async function fetchProducts() {
   const response = await fetch(`${API_URL}/products/manage`, {
     credentials: "same-origin",
@@ -206,6 +221,7 @@ export async function fetchProducts() {
   return data.products;
 }
 
+// Cadastra um produto
 export async function createProduct(product) {
   await getCsrfToken();
 
@@ -228,6 +244,7 @@ export async function createProduct(product) {
   return data;
 }
 
+// Atualiza um produto
 export async function updateProduct(id, product) {
   await getCsrfToken();
 
@@ -250,6 +267,7 @@ export async function updateProduct(id, product) {
   return data;
 }
 
+// Consulta os produtos disponíveis no cardápio
 export async function fetchPublicProducts() {
   const response = await fetch(`${API_URL}/products`, {
     credentials: "same-origin",
@@ -265,7 +283,12 @@ export async function fetchPublicProducts() {
   return data.products;
 }
 
-async function settingsRequest(path, method = "GET", body = null) {
+// Função auxiliar para requisições
+async function settingsRequest(
+  path,
+  method = "GET",
+  body = null
+) {
   const headers = {
     Accept: "application/json"
   };
@@ -280,7 +303,9 @@ async function settingsRequest(path, method = "GET", body = null) {
     credentials: "same-origin",
     cache: "no-store",
     headers,
-    ...(body !== null ? { body: JSON.stringify(body) } : {})
+    ...(body !== null
+      ? { body: JSON.stringify(body) }
+      : {})
   });
 
   const data = await response.json();
@@ -294,29 +319,46 @@ async function settingsRequest(path, method = "GET", body = null) {
   return data;
 }
 
+// Consulta as configurações do estabelecimento
 export async function fetchBusiness() {
   const data = await settingsRequest("/settings");
+
   return data.business;
 }
 
+// Atualiza as configurações do estabelecimento
 export async function updateBusiness(business) {
-  return settingsRequest("/settings", "PATCH", { business });
+  return settingsRequest(
+    "/settings",
+    "PATCH",
+    { business }
+  );
 }
 
+// Consulta os bairros disponíveis
 export async function fetchPublicAreas() {
   const data = await settingsRequest("/areas");
+
   return data.areas;
 }
 
+// Consulta os bairros na área administrativa
 export async function fetchAdminAreas() {
   const data = await settingsRequest("/areas/manage");
+
   return data.areas;
 }
 
+// Cadastra um bairro
 export async function createArea(area) {
-  return settingsRequest("/areas", "POST", area);
+  return settingsRequest(
+    "/areas",
+    "POST",
+    area
+  );
 }
 
+// Atualiza um bairro
 export async function updateArea(id, area) {
   return settingsRequest(
     `/areas/${encodeURIComponent(id)}`,
@@ -325,18 +367,27 @@ export async function updateArea(id, area) {
   );
 }
 
+// Consulta os relatórios financeiros
 export async function fetchReports(from, to) {
-  const params = new URLSearchParams({ from, to });
+  const params = new URLSearchParams({
+    from,
+    to
+  });
 
   return settingsRequest(`/admin/reports?${params}`);
 }
 
+// Gera o endereço para exportação do relatório
 export function reportExportURL(from, to) {
-  const params = new URLSearchParams({ from, to });
+  const params = new URLSearchParams({
+    from,
+    to
+  });
 
   return `${API_URL}/admin/reports/export?${params}`;
 }
 
+// Confirma o pagamento de um pedido
 export async function confirmOrderPayment(id) {
   return settingsRequest(
     `/orders/${encodeURIComponent(id)}/payment`,

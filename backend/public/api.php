@@ -463,6 +463,7 @@ if ($path === '/api/orders' && $method === 'POST') {
         try {
             $lines = [];
             $subtotal = 0;
+            $containsAlcohol = false;
 
             $s = $pdo->prepare(
                 'SELECT id,name,price_cents,category
@@ -494,11 +495,11 @@ if ($path === '/api/orders' && $method === 'POST') {
                     ],
                     true
                 )) {
-                    $pdo->rollBack();
-
-                    send([
-                        'error' => 'Venda online de bebidas alcoólicas indisponível até implementação da verificação de idade'
-                    ], 422);
+                    $containsAlcohol = true;
+                    if (($b['age_declared'] ?? false) !== true) {
+                        $pdo->rollBack();
+                        send(['error' => 'Confirme a maioridade e a apresentação do documento.'], 422);
+                    }
                 }
 
                 $subtotal +=
@@ -547,8 +548,8 @@ if ($path === '/api/orders' && $method === 'POST') {
                  (user_id,customer_name,customer_phone,
                   fulfillment,area_id,address,notes,
                   payment,change_for_cents,subtotal_cents,
-                  fee_cents,total_cents)
-                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?)'
+                  fee_cents,total_cents,contains_alcohol,age_declared_at)
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
             );
 
             $s->execute([
@@ -563,7 +564,9 @@ if ($path === '/api/orders' && $method === 'POST') {
                 $change,
                 $subtotal,
                 $fee,
-                $total
+                $total,
+                (int)$containsAlcohol,
+                $containsAlcohol ? gmdate("Y-m-d H:i:s") : null
             ]);
 
             $oid = (int)$pdo->lastInsertId();
@@ -581,6 +584,7 @@ if ($path === '/api/orders' && $method === 'POST') {
             }
 
             logEvent($oid, $uid, 'received');
+            if ($containsAlcohol) logEvent($oid, $uid, 'age_declared');
 
             // confirma a gravação de todos os dados
             $pdo->commit();
@@ -1093,11 +1097,12 @@ if ($path === '/api/orders' && $method === 'POST') {
 
         try {
             $s = $pdo->prepare(
-                'SELECT status FROM orders WHERE id=? FOR UPDATE'
+                'SELECT status, contains_alcohol, age_declared_at FROM orders WHERE id=? FOR UPDATE'
             );
 
             $s->execute([(int)$m[1]]);
-            $old = $s->fetchColumn();
+            $order = $s->fetch();
+            $old = $order ? $order['status'] : false;
 
             if ($old === false) {
                 $pdo->rollBack();
@@ -1119,6 +1124,15 @@ if ($path === '/api/orders' && $method === 'POST') {
                 send([
                     'error' => 'Mudança de status inválida'
                 ], 422);
+            }
+
+            if ($b['status'] === 'completed' && (int)$order['contains_alcohol'] === 1) {
+                if (!$order['age_declared_at'] || ($b['age_verified'] ?? false) !== true) {
+                    $pdo->rollBack();
+                    send(['error' => 'Confira o documento e comprove a maioridade antes de concluir.'], 422);
+                }
+                $pdo->prepare('UPDATE orders SET age_verified_at=UTC_TIMESTAMP() WHERE id=?')->execute([(int)$m[1]]);
+                logEvent((int)$m[1], $uid, 'age_verified');
             }
 
             $pdo->prepare(

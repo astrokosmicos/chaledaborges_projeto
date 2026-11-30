@@ -1,0 +1,4 @@
+ALTER TABLE orders
+  ADD COLUMN contains_alcohol TINYINT(1) NOT NULL DEFAULT 0,
+  ADD COLUMN age_declared_at DATETIME NULL,
+  ADD COLUMN age_verified_at DATETIME NULL;

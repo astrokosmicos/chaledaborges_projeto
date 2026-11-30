@@ -39,11 +39,27 @@ import {
   toast
 } from "./utils.js";
 
+// Categorias que exigem confirmação de maioridade
+const alcoholCategories = new Set([
+  "Cervejas",
+  "Vinhos Finos",
+  "Vinhos Regionais",
+  "Espumantes",
+  "Espumantes Regionais"
+]);
+
+function containsAlcohol(rows) {
+  return rows.some(row =>
+    alcoholCategories.has(row.cat)
+  );
+}
+
 let displayedRows = "";
 let displayedFee = null;
 
 function showError(message) {
   const el = $("checkoutError");
+
   el.textContent = message || "";
   el.hidden = !message;
 }
@@ -57,11 +73,13 @@ function cartSnapshot() {
     getCartRows().map(item => ({
       id: item.id,
       price: item.price,
-      qty: item.qty
+      qty: item.qty,
+      cat: item.cat
     }))
   );
 }
 
+// Atualiza os valores do pedido
 function updateTotals() {
   const subtotal = cartSubtotal();
   const pickup = isPickup();
@@ -94,6 +112,7 @@ function updateTotals() {
   displayedFee = fee;
 }
 
+// Alterna entre entrega e retirada
 function updateFulfillment() {
   const pickup = isPickup();
 
@@ -118,6 +137,7 @@ function updateFulfillment() {
   updateTotals();
 }
 
+// Abre a finalização do pedido
 async function openCheckout() {
   try {
     await Promise.all([
@@ -143,6 +163,10 @@ async function openCheckout() {
 
     displayedRows = cartSnapshot();
 
+    // Exibe a declaração apenas quando necessária
+    $("checkoutAgeNotice").hidden = !containsAlcohol(rows);
+    $("checkoutAgeDeclared").checked = false;
+
     const user = await currentUser();
 
     if (user) {
@@ -151,7 +175,8 @@ async function openCheckout() {
       }
 
       if (!$("checkoutPhone").value) {
-        $("checkoutPhone").value = maskPhone(user.phone || "");
+        $("checkoutPhone").value =
+          maskPhone(user.phone || "");
       }
     }
 
@@ -191,7 +216,9 @@ async function openCheckout() {
   } catch (error) {
     console.error(error);
 
-    toast("Não foi possível atualizar as informações do pedido.");
+    toast(
+      "Não foi possível atualizar as informações do pedido."
+    );
   }
 }
 
@@ -199,13 +226,16 @@ function closeCheckout() {
   $("checkoutModal").hidden = true;
 }
 
+// Monta a mensagem para o WhatsApp
 function buildWhatsAppText(order) {
   const lines = [
     `*Novo pedido #${order.id}* — ${getState().business.name}`,
     "",
+
     ...order.items.map(i =>
       `${i.qty}× ${i.name} — ${money(i.price * i.qty)}`
     ),
+
     "",
     `Subtotal: ${money(order.subtotal)}`,
 
@@ -215,6 +245,7 @@ function buildWhatsAppText(order) {
 
     `*Total: ${money(order.total)}*`,
     "",
+
     `Cliente: ${order.customer.name} — ${order.customer.phone}`,
 
     order.fulfillment === "pickup"
@@ -230,6 +261,14 @@ function buildWhatsAppText(order) {
     lines.push(`Obs.: ${order.notes}`);
   }
 
+  if (order.containsAlcohol) {
+    lines.push("");
+    lines.push("*ATENÇÃO: Pedido contém bebidas alcoólicas.*");
+    lines.push(
+      "Obrigatória a conferência de documento oficial com foto no recebimento."
+    );
+  }
+
   return lines.join("\n");
 }
 
@@ -243,6 +282,7 @@ export function whatsappLink(number, text) {
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
 
+// Evita o envio repetido pelo botão
 async function placeOrder(e) {
   e.preventDefault();
 
@@ -264,6 +304,7 @@ async function placeOrder(e) {
 
   try {
     showError("");
+
     await submitOrder();
 
   } catch (error) {
@@ -282,6 +323,7 @@ async function placeOrder(e) {
   }
 }
 
+// Valida e envia o pedido ao backend
 async function submitOrder() {
   const pickup = isPickup();
 
@@ -345,6 +387,18 @@ async function submitOrder() {
     return showError("Seu carrinho está vazio.");
   }
 
+  // Confirmação obrigatória de maioridade
+  const hasAlcohol = containsAlcohol(rows);
+
+  const ageDeclared =
+    $("checkoutAgeDeclared").checked;
+
+  if (hasAlcohol && !ageDeclared) {
+    return showError(
+      "Confirme a maioridade e a apresentação obrigatória do documento."
+    );
+  }
+
   const name = $("checkoutName").value.trim();
   const phone = $("checkoutPhone").value.trim();
   const street = $("checkoutStreet").value.trim();
@@ -367,9 +421,12 @@ async function submitOrder() {
   }
 
   const method = $("paymentMethod").value;
-  const apiPayment = method === "Pix" ? "pix" : "cash";
+
+  const apiPayment =
+    method === "Pix" ? "pix" : "cash";
 
   const subtotal = cartSubtotal();
+
   const fee = pickup ? 0 : bairro.fee;
 
   const changeText = $("checkoutChange").value.trim();
@@ -391,13 +448,18 @@ async function submitOrder() {
   const user = await currentUser();
 
   if (!user) {
-    return showError("Faça login para finalizar seu pedido.");
+    return showError(
+      "Faça login para finalizar seu pedido."
+    );
   }
 
   const order = {
     fulfillment: pickup ? "pickup" : "delivery",
 
-    customer: { name, phone },
+    customer: {
+      name,
+      phone
+    },
 
     bairro: pickup ? null : bairro.name,
 
@@ -419,15 +481,20 @@ async function submitOrder() {
     total: subtotal + fee,
     payment: method,
     change,
-    notes: $("checkoutNotes").value.trim()
+    notes: $("checkoutNotes").value.trim(),
+
+    containsAlcohol: hasAlcohol
   };
 
+  // Dados enviados para a API
   const apiOrder = {
     fulfillment: order.fulfillment,
     customer_name: name,
     customer_phone: phone,
     payment: apiPayment,
     notes: order.notes,
+
+    age_declared: hasAlcohol && ageDeclared,
 
     items: rows.map(item => ({
       product_id: Number(item.id),
@@ -441,12 +508,14 @@ async function submitOrder() {
   }
 
   if (apiPayment === "cash" && change > 0) {
-    apiOrder.change_for_cents = Math.round(change * 100);
+    apiOrder.change_for_cents =
+      Math.round(change * 100);
   }
 
   const result = await createOrder(apiOrder);
 
   order.id = result.id;
+
   order.total = result.total_cents / 100;
 
   if (!pickup) {
@@ -468,7 +537,9 @@ async function submitOrder() {
   done.hidden = false;
 
   done.innerHTML = `
-    <span class="eyebrow">pedido #${Number(order.id)}</span>
+    <span class="eyebrow">
+      pedido #${Number(order.id)}
+    </span>
 
     <h2>Pedido registrado!</h2>
 
@@ -477,19 +548,43 @@ async function submitOrder() {
       ${receivingText}
     </p>
 
+    ${hasAlcohol
+      ? `
+        <div class="age-notice">
+          <strong>Apresentação obrigatória de documento</strong>
+
+          <p>
+            Seu pedido contém bebidas alcoólicas.
+            Apresente um documento oficial com foto
+            na entrega ou retirada.
+          </p>
+        </div>
+      `
+      : ""
+    }
+
     ${number
-      ? `<p>Seu pedido foi registrado. Se desejar, entre em contato pelo WhatsApp:</p>
+      ? `
+        <p>
+          Seu pedido foi registrado.
+          Se desejar, entre em contato pelo WhatsApp:
+        </p>
 
-         <a class="primary-btn full"
-           target="_blank"
-           rel="noopener"
-           href="${escapeHTML(whatsappLink(number, buildWhatsAppText(order)))}">
-           Enviar pelo WhatsApp
-         </a>`
-
-      : `<p class="mini-note">
-           O WhatsApp do estabelecimento ainda não foi configurado.
-         </p>`
+        <a class="primary-btn full"
+          target="_blank"
+          rel="noopener"
+          href="${escapeHTML(
+            whatsappLink(number, buildWhatsAppText(order))
+          )}">
+          Enviar pelo WhatsApp
+        </a>
+      `
+      : `
+        <p class="mini-note">
+          O WhatsApp do estabelecimento
+          ainda não foi configurado.
+        </p>
+      `
     }
 
     <a class="primary-btn full" href="pedidos.html">
@@ -504,10 +599,17 @@ async function submitOrder() {
   `;
 }
 
+// Inicializa os eventos do checkout
 export function initCheckout() {
-  $("checkoutBtn").addEventListener("click", openCheckout);
+  $("checkoutBtn").addEventListener(
+    "click",
+    openCheckout
+  );
 
-  $("checkoutForm").addEventListener("submit", placeOrder);
+  $("checkoutForm").addEventListener(
+    "submit",
+    placeOrder
+  );
 
   $("checkoutFulfillment").addEventListener(
     "change",
@@ -523,6 +625,11 @@ export function initCheckout() {
     $("changeWrap").hidden =
       $("paymentMethod").value !== "Dinheiro";
   });
+
+  $("checkoutAgeDeclared").addEventListener(
+    "change",
+    () => showError("")
+  );
 
   bindPhoneMask($("checkoutPhone"));
 
