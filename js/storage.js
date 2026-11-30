@@ -96,10 +96,6 @@ export const saveUsers = (users) => write(STORAGE_KEYS.users, users);
 export const getSession = () => read(STORAGE_KEYS.session, null);
 export const saveSession = (session) => write(STORAGE_KEYS.session, session);
 export const clearSession = () => localStorage.removeItem(STORAGE_KEYS.session);
-
-export const getOrders = () => read(STORAGE_KEYS.orders, []);
-export const saveOrders = (orders) => write(STORAGE_KEYS.orders, orders);
-
 export const getAdminCreds = () => read(STORAGE_KEYS.admin, null);
 export const saveAdminCreds = (creds) => write(STORAGE_KEYS.admin, creds);
 

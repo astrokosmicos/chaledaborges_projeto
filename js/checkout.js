@@ -1,5 +1,5 @@
 import { PAYMENT_METHODS } from "./config.js";
-import {getState, getOrders, saveOrders, getSavedBairro, saveBairro, syncProducts, syncBusiness, syncAreas } from "./storage.js";
+import { getState, getSavedBairro, saveBairro, syncProducts, syncBusiness, syncAreas} from "./storage.js";
 import { getCartRows, cartSubtotal, clearCart, closeCart, renderCart } from "./cart.js";
 import { findBairro, bairroOptionsHTML } from "./delivery.js";
 import { currentUser, createOrder } from "./auth.js";
@@ -121,19 +121,10 @@ async function placeOrder(e) {
 }
 
 async function submitOrder() {
-const selectedAreaId = $("checkoutBairro").value;
-const previousArea = findBairro(selectedAreaId);
+  const selectedAreaId = $("checkoutBairro").value;
+  const previousArea = findBairro(selectedAreaId);
+  const previousFee = previousArea?.fee;
 
-try {
-  await syncProducts();
-  renderCart();
-} catch (error) {
-  return showError(
-    "Não foi possível conferir os produtos. Tente novamente."
-  );
-}
-
-const previousFee = previousArea?.fee;
   const previousRows = JSON.stringify(
     getCartRows().map(item => ({
       id: item.id,
@@ -141,7 +132,6 @@ const previousFee = previousArea?.fee;
       qty: item.qty
     }))
   );
-
 try {
   await Promise.all([
     syncProducts(),
@@ -199,7 +189,7 @@ if (updatedArea && previousFee !== updatedArea.fee) {
     return;
   }
   const apiItems = rows.map((item) => ({
-    product_id: Number(item.id), quantity: Number(item.qty), 
+    product_id: Number(item.id), quantity: Number(item.qty),
   }));
   if (!rows.length) return showError("Seu carrinho está vazio.");
 
@@ -259,9 +249,6 @@ const result = await createOrder(apiOrder);
 order.id = result.id;
 order.total = result.total_cents / 100;
 
-  const orders = getOrders();
-  orders.push(order);
-  saveOrders(orders);
   saveBairro(bairro.id);
   clearCart();
 
@@ -279,7 +266,15 @@ order.total = result.total_cents / 100;
            <a class="primary-btn full" target="_blank" rel="noopener" href="${whatsappLink(number, buildWhatsAppText(order))}">Enviar pelo WhatsApp</a>`
         : `<p class="mini-note">Neste protótipo ainda não há um WhatsApp configurado para receber pedidos (configure em Área da dona › Estabelecimento).</p>`
     }
-    <button class="ghost-btn full" type="button" data-close="checkoutModal">Fechar</button>`;
+
+
+    <a class="primary-btn full" href="pedidos.html">
+      Acompanhar meu pedido
+    </a>
+
+    <button class="ghost-btn full" type="button" data-close="checkoutModal">
+      Fechar
+    </button>`;
 }
 
 export function initCheckout() {

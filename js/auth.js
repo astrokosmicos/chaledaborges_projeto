@@ -155,6 +155,7 @@ export async function createOrder(order) {
 export async function fetchOrders() {
   const response = await fetch(`${API_URL}/orders`, {
     credentials: "same-origin",
+    cache: "no-store",
   });
 
   const data = await response.json();
@@ -165,7 +166,6 @@ export async function fetchOrders() {
 
   return data.orders;
 }
-
 export async function updateOrderStatus(id, status) {
   await getCsrfToken();
 

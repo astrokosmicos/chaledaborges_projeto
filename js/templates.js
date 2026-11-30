@@ -52,6 +52,7 @@ export const checkoutModalHTML = `
 
 export const mobileMenuHTML = `
 <div class="mobile-menu" id="mobileMenu">
+  <a href="pedidos.html">Meus pedidos</a>
   <a href="index.html">Início</a>
   <a href="cardapio.html">Cardápio</a>
   <a href="entrega.html">Entrega</a>
