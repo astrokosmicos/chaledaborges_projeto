@@ -1,8 +1,29 @@
-
-
 import { WEEKDAYS } from "./config.js";
 import { getState } from "./storage.js";
 import { $ } from "./utils.js";
+
+function businessTime(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(now);
+
+  const values = Object.fromEntries(
+    parts.map(part => [part.type, part.value])
+  );
+
+  const days = [
+    "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"
+  ];
+
+  return {
+    day: days.indexOf(values.weekday),
+    minutes: Number(values.hour) * 60 + Number(values.minute)
+  };
+}
 
 const toMinutes = (hhmm) => {
   const [h, m] = String(hhmm).split(":").map(Number);
@@ -14,10 +35,11 @@ const shortTime = (hhmm) => {
   return Number(m) ? `${Number(h)}h${m}` : `${Number(h)}h`;
 };
 
-export function isOpenNow(schedule = getState().business.schedule, now = new Date()) {
-  if (!schedule.days.includes(now.getDay())) return false;
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  return minutes >= toMinutes(schedule.open) && minutes < toMinutes(schedule.close);
+export function isOpenNow( schedule = getState().business.schedule, now = new Date()) {
+  const { day, minutes } = businessTime(now);
+  if (!schedule.days.includes(day)) return false;
+  return minutes >= toMinutes(schedule.open)
+    && minutes < toMinutes(schedule.close);
 }
 
 export function formatHours(schedule = getState().business.schedule) {
@@ -36,16 +58,21 @@ export function formatClosedDays(schedule = getState().business.schedule) {
   return closed.length ? `Fechado: ${closed.map((d) => WEEKDAYS[d]).join(", ")}` : "Abrimos todos os dias";
 }
 
-export function nextOpeningText(schedule = getState().business.schedule, now = new Date()) {
+export function nextOpeningText(schedule = getState().business.schedule,now = new Date()
+) {
   if (!schedule.days.length) return "";
-  const minutes = now.getHours() * 60 + now.getMinutes();
+  const { day: currentDay, minutes } = businessTime(now);
   for (let i = 0; i < 8; i++) {
-    const day = (now.getDay() + i) % 7;
+    const day = (currentDay + i) % 7;
     if (!schedule.days.includes(day)) continue;
-    if (i === 0 && minutes >= toMinutes(schedule.open)) continue;
+    if (i === 0 && minutes >= toMinutes(schedule.open)) {
+      continue;
+    }
+
     const when = i === 0 ? "hoje" : i === 1 ? "amanhã" : WEEKDAYS[day].toLowerCase();
     return `${when} às ${shortTime(schedule.open)}`;
   }
+
   return "";
 }
 
@@ -67,13 +94,16 @@ export function applyBusiness() {
   setText("closedText", formatClosedDays());
   setText("year", new Date().getFullYear());
 
-  const status = $("heroStatus");
-  if (status) {
-    const open = isOpenNow();
-    status.textContent = open ? "● Aberto agora" : `● Fechado agora · abre ${nextOpeningText()}`;
-    status.classList.toggle("open", open);
-    status.classList.toggle("closed", !open);
-  }
+const status = $("heroStatus");
+
+if (status) {
+  const open = isOpenNow();
+
+  status.textContent = open ? "● Aberto agora" : "● Fechado agora";
+
+  status.classList.toggle("open", open);
+  status.classList.toggle("closed", !open);
+}
 
   const pageTitle = document.title.split("—")[0].trim();
   document.title =

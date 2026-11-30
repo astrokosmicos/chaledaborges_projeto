@@ -261,3 +261,60 @@ export async function fetchPublicProducts() {
 
   return data.products;
 }
+async function settingsRequest(path, method = "GET", body = null) {
+  const headers = {
+    Accept: "application/json"
+  };
+
+  if (method !== "GET") {
+    headers["Content-Type"] = "application/json";
+    headers["X-CSRF-Token"] = await getCsrfToken();
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    credentials: "same-origin",
+    cache: "no-store",
+    headers,
+    ...(body !== null ? { body: JSON.stringify(body) } : {})
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Não foi possível concluir a operação.");
+  }
+
+  return data;
+}
+
+export async function fetchBusiness() {
+  const data = await settingsRequest("/settings");
+  return data.business;
+}
+
+export async function updateBusiness(business) {
+  return settingsRequest("/settings", "PATCH", { business });
+}
+
+export async function fetchPublicAreas() {
+  const data = await settingsRequest("/areas");
+  return data.areas;
+}
+
+export async function fetchAdminAreas() {
+  const data = await settingsRequest("/areas/manage");
+  return data.areas;
+}
+
+export async function createArea(area) {
+  return settingsRequest("/areas", "POST", area);
+}
+
+export async function updateArea(id, area) {
+  return settingsRequest(
+    `/areas/${encodeURIComponent(id)}`,
+    "PATCH",
+    area
+  );
+}

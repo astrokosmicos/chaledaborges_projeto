@@ -1,6 +1,6 @@
 import { overlayHTML, cartDrawerHTML, checkoutModalHTML, mobileMenuHTML } from "./templates.js";
 import { initCart, closeCart, renderCart } from "./cart.js";
-import { syncProducts, getState } from "./storage.js";
+import { syncProducts, syncBusiness, syncAreas, getState } from "./storage.js";
 import { initCheckout } from "./checkout.js";
 import { applyBusiness } from "./business.js";
 import { currentUser, logoutUser } from "./auth.js";
@@ -62,9 +62,24 @@ export function mountShell() {
     if (a.getAttribute("href") === page) a.classList.add("active");
   });
 
- applyBusiness();
+applyBusiness();
 
 getState().items = [];
+getState().bairros = [];
+
+syncBusiness()
+  .then(() => {
+    applyBusiness();
+  })
+  .catch(error => {
+    console.error("Erro ao carregar estabelecimento:", error);
+  });
+
+syncAreas()
+  .catch(error => {
+    console.error("Erro ao carregar bairros:", error);
+    getState().bairros = [];
+  });
 
 initCart();
 initCheckout();

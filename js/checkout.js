@@ -1,5 +1,5 @@
 import { PAYMENT_METHODS } from "./config.js";
-import { getState, getOrders, saveOrders, getSavedBairro, saveBairro, syncProducts } from "./storage.js";
+import {getState, getOrders, saveOrders, getSavedBairro, saveBairro, syncProducts, syncBusiness, syncAreas } from "./storage.js";
 import { getCartRows, cartSubtotal, clearCart, closeCart, renderCart } from "./cart.js";
 import { findBairro, bairroOptionsHTML } from "./delivery.js";
 import { currentUser, createOrder } from "./auth.js";
@@ -24,11 +24,21 @@ function updateTotals() {
 
 async function openCheckout() {
   try {
-    await syncProducts();
-    renderCart();
-  } catch (error) {
-    return toast("Não foi possível atualizar os produtos.");
-  }
+  await Promise.all([
+    syncProducts(),
+    syncBusiness(),
+    syncAreas()
+  ]);
+
+  renderCart();
+
+} catch (error) {
+  console.error(error);
+
+  return toast(
+    "Não foi possível atualizar as informações do pedido."
+  );
+}
 
   const rows = getCartRows();
   if (!rows.length) return toast("Seu carrinho está vazio.");
@@ -42,7 +52,9 @@ async function openCheckout() {
     if (!$("checkoutPhone").value) $("checkoutPhone").value = maskPhone(user.phone);
   }
 
-  $("checkoutBairro").innerHTML = bairroOptionsHTML(getSavedBairro());
+const savedBairro = getSavedBairro();
+
+$("checkoutBairro").innerHTML = bairroOptionsHTML(findBairro(savedBairro) ? savedBairro : "");
   $("paymentMethod").innerHTML = PAYMENT_METHODS.map((m) => `<option>${escapeHTML(m)}</option>`).join("");
   $("changeWrap").hidden = true;
 
@@ -91,6 +103,37 @@ export function whatsappLink(number, text) {
 async function placeOrder(e) {
   e.preventDefault();
 
+  const submitButton = $("checkoutForm")
+    .querySelector('[type="submit"]');
+
+  if (submitButton?.disabled) return;
+
+  if (submitButton) submitButton.disabled = true;
+
+  try {
+    await submitOrder();
+  } catch (error) {
+    console.error(error);
+    showError(error.message || "Erro ao finalizar pedido.");
+  } finally {
+    if (submitButton) submitButton.disabled = false;
+  }
+}
+
+async function submitOrder() {
+const selectedAreaId = $("checkoutBairro").value;
+const previousArea = findBairro(selectedAreaId);
+
+try {
+  await syncProducts();
+  renderCart();
+} catch (error) {
+  return showError(
+    "Não foi possível conferir os produtos. Tente novamente."
+  );
+}
+
+const previousFee = previousArea?.fee;
   const previousRows = JSON.stringify(
     getCartRows().map(item => ({
       id: item.id,
@@ -99,14 +142,42 @@ async function placeOrder(e) {
     }))
   );
 
-  try {
-    await syncProducts();
-    renderCart();
-  } catch (error) {
-    return showError(
-      "Não foi possível conferir os produtos. Tente novamente."
-    );
-  }
+try {
+  await Promise.all([
+    syncProducts(),
+    syncBusiness(),
+    syncAreas()
+  ]);
+
+  renderCart();
+
+} catch (error) {
+  console.error(error);
+
+  return showError(
+    "Não foi possível conferir os valores do pedido. Tente novamente."
+  );
+}
+
+const updatedArea = findBairro(selectedAreaId);
+
+$("checkoutBairro").innerHTML = bairroOptionsHTML(
+  updatedArea ? selectedAreaId : ""
+);
+
+updateTotals();
+
+if (selectedAreaId && !updatedArea) {
+  return showError(
+    "Este bairro não está mais disponível para entrega."
+  );
+}
+
+if (updatedArea && previousFee !== updatedArea.fee) {
+  return showError(
+    "A taxa de entrega foi atualizada. Confira o novo total antes de confirmar."
+  );
+}
 
   const rows = getCartRows();
 
@@ -183,23 +254,11 @@ if (apiPayment === "cash" && order.change > 0) {
   apiOrder.change_for_cents = Math.round(order.change * 100);
 }
 
-const submitButton = $("checkoutForm").querySelector('[type="submit"]');
+const result = await createOrder(apiOrder);
 
-if (submitButton?.disabled) return;
-if (submitButton) submitButton.disabled = true;
+order.id = result.id;
+order.total = result.total_cents / 100;
 
-try {
-  const result = await createOrder(apiOrder);
-
-  order.id = result.id;
-  order.total = result.total_cents / 100;
-
-} catch (error) {
-  showError(error.message);
-  return;
-} finally {
-  if (submitButton) submitButton.disabled = false;
-}
   const orders = getOrders();
   orders.push(order);
   saveOrders(orders);
@@ -216,7 +275,7 @@ try {
     <p>Total de <b>${money(order.total)}</b> · entrega estimada em ${bairro.min}–${bairro.max} min.</p>
     ${
       number
-        ? `<p>Para a cozinha receber, envie o pedido pelo WhatsApp:</p>
+        ? `<p>Seu pedido foi registrado. Se desejar, entre em contato pelo WhatsApp:</p>
            <a class="primary-btn full" target="_blank" rel="noopener" href="${whatsappLink(number, buildWhatsAppText(order))}">Enviar pelo WhatsApp</a>`
         : `<p class="mini-note">Neste protótipo ainda não há um WhatsApp configurado para receber pedidos (configure em Área da dona › Estabelecimento).</p>`
     }

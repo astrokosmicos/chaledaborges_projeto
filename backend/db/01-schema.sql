@@ -75,3 +75,19 @@ INSERT INTO delivery_areas(id,name,fee_cents,min_minutes,max_minutes) VALUES ('a
 INSERT INTO delivery_areas(id,name,fee_cents,min_minutes,max_minutes) VALUES ('picadilly','Picadilly',1200,40,60);
 INSERT INTO delivery_areas(id,name,fee_cents,min_minutes,max_minutes) VALUES ('rolantinho','Rolantinho',1200,45,60);
 INSERT INTO delivery_areas(id,name,fee_cents,min_minutes,max_minutes) VALUES ('alto_rolantinho','Alto Rolantinho',1500,50,70);
+INSERT INTO settings (setting_key, setting_value)
+VALUES (
+    'business',
+    JSON_OBJECT(
+        'name', 'Chalé da Borges',
+        'tagline', 'bar • café • delivery',
+        'about', 'Um espaço acolhedor para café, comida artesanal e encontros. Aqui, cada pedido é preparado com atenção aos detalhes.',
+        'eta', '35–55 min',
+        'whatsapp', '',
+        'schedule', JSON_OBJECT(
+            'days', JSON_ARRAY(3, 4, 5, 6),
+            'open', '15:00',
+            'close', '22:00'
+        )
+    )
+);

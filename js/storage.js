@@ -1,6 +1,6 @@
 import { STORAGE_KEYS, DEFAULT_BUSINESS, DEFAULT_BAIRROS } from "./config.js";
 import { MENU_ITEMS } from "./menu-data.js";
-import { fetchPublicProducts } from "./auth.js";
+import { fetchPublicProducts, fetchBusiness, fetchPublicAreas } from "./auth.js";
 
 function read(key, fallback) {
   try {
@@ -105,3 +105,35 @@ export const saveAdminCreds = (creds) => write(STORAGE_KEYS.admin, creds);
 
 export const getSavedBairro = () => read(STORAGE_KEYS.bairro, "");
 export const saveBairro = (id) => write(STORAGE_KEYS.bairro, id);
+export async function syncBusiness() {
+  const business = await fetchBusiness();
+
+  if (!business) {
+    throw new Error("Configurações do estabelecimento não encontradas.");
+  }
+
+  getState().business = business;
+
+  return business;
+}
+
+export function normalizeArea(area) {
+  return {
+    id: String(area.id),
+    name: area.name,
+    fee: Number(area.fee_cents) / 100,
+    min: Number(area.min_minutes),
+    max: Number(area.max_minutes),
+    active: Number(area.active ?? 1) === 1
+  };
+}
+
+export async function syncAreas() {
+  const areas = await fetchPublicAreas();
+
+  const bairros = areas.map(normalizeArea);
+
+  getState().bairros = bairros;
+
+  return bairros;
+}
